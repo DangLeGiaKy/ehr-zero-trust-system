@@ -1,0 +1,427 @@
+<!-- views/patient-detail.html -->
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hồ sơ Khám bệnh | EHR System</title>
+    <link rel="stylesheet" href="public/css/style.css">
+    <style>
+        .patient-banner {
+            background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+            color: white;
+            padding: 1.75rem 2rem;
+            border-radius: 12px;
+            margin-bottom: 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.15);
+            flex-wrap: wrap;
+            gap: 1.5rem;
+        }
+        .patient-identity { display: flex; align-items: center; gap: 1.25rem; }
+        .patient-avatar {
+            width: 64px; height: 64px;
+            background: #3B82F6; color: white;
+            border-radius: 50%;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 1.75rem; font-weight: bold;
+            border: 3px solid rgba(255,255,255,0.2);
+            flex-shrink: 0;
+        }
+        .patient-meta-grid {
+            display: flex; gap: 2rem; flex-wrap: wrap;
+            background: rgba(255, 255, 255, 0.08);
+            padding: 0.85rem 1.5rem;
+            border-radius: 8px;
+            font-size: 0.9rem;
+        }
+        .meta-item span { display: block; color: #94A3B8; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 2px; }
+        .meta-item strong { color: #F8FAFC; font-weight: 600; }
+
+        .timeline-container { position: relative; padding-left: 2rem; }
+        .timeline-container::before {
+            content: ''; position: absolute; left: 7px; top: 8px; bottom: 0;
+            width: 2px; background: #E2E8F0;
+        }
+        .timeline-card {
+            position: relative;
+            background: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.75rem;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .timeline-card:hover { box-shadow: 0 8px 20px rgba(0, 0, 0, 0.06); }
+        .timeline-dot {
+            position: absolute; left: -2.05rem; top: 1.5rem;
+            width: 16px; height: 16px; border-radius: 50%;
+            background: #3B82F6; border: 3px solid #EFF6FF;
+            box-shadow: 0 0 0 2px #3B82F6;
+        }
+        .timeline-header {
+            display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 1px solid #F1F5F9;
+            padding-bottom: 0.75rem; margin-bottom: 1rem;
+            flex-wrap: wrap; gap: 0.5rem;
+        }
+        .visit-date { font-weight: 700; color: #0F172A; font-size: 1.05rem; }
+
+        .vitals-display-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+            gap: 0.75rem;
+            margin-bottom: 1.25rem;
+        }
+        .vital-pill {
+            background: #F8FAFC;
+            border: 1px solid #E2E8F0;
+            border-radius: 8px;
+            padding: 0.65rem 0.85rem;
+            text-align: center;
+        }
+        .vital-pill .v-label { font-size: 0.75rem; color: #64748B; text-transform: uppercase; font-weight: 600; }
+        .vital-pill .v-val { font-size: 1.15rem; font-weight: 700; color: #0F172A; margin-top: 2px; }
+
+        .clinical-box {
+            border-radius: 8px;
+            padding: 1rem 1.25rem;
+            font-size: 0.92rem;
+            line-height: 1.6;
+        }
+        .clinical-encrypted {
+            background: #FEF2F2;
+            border: 1px dashed #FCA5A5;
+            color: #991B1B;
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 1rem;
+        }
+        .clinical-decrypted {
+            background: #F0FDF4;
+            border: 1px solid #86EFAC;
+            color: #166534;
+        }
+        .clinical-waiting {
+            background: #FFFBEB;
+            border: 1px solid #FDE68A;
+            color: #92400E;
+            font-weight: 500;
+        }
+
+        .status-badge { padding: 4px 12px; border-radius: 99px; font-size: 0.78rem; font-weight: 700; }
+        .bg-triage { background: #FEF3C7; color: #92400E; }
+        .bg-testing { background: #DBEAFE; color: #1E40AF; }
+        .bg-completed { background: #E0E7FF; color: #3730A3; }
+        .bg-dispensed { background: #D1FAE5; color: #065F46; }
+
+        .modal-overlay {
+            display: none; position: fixed; inset: 0;
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(3px);
+            z-index: 100; justify-content: center; align-items: center;
+        }
+        .modal-content {
+            background: white; padding: 2rem; border-radius: 14px;
+            width: 520px; max-width: 92%;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        }
+        .modal-vitals-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem; }
+        .modal-vitals-grid label { display: block; font-size: 0.82rem; font-weight: 600; color: #475569; margin-bottom: 4px; }
+    </style>
+</head>
+<body>
+    <aside class="sidebar">
+        <h2 class="sidebar-title">EHR SYSTEM</h2>
+        <ul class="nav-menu" id="dynamicSidebarMenu"></ul>
+        <div style="margin-top: auto;">
+            <ul class="nav-menu">
+                <li class="nav-item"><a href="settings.html">Cài Đặt Cá Nhân</a></li>
+                <li class="nav-item">
+                    <a href="javascript:void(0)" onclick="logout()" style="color: #f83838; font-weight: bold;">Đăng xuất</a>
+                </li>
+            </ul>
+        </div>
+    </aside>
+
+    <main class="main-wrapper">
+        <div class="header">
+            <h2 class="serif-text" style="margin: 0;">Hồ sơ Bệnh án Điện tử</h2>
+            <div>
+                <button class="btn-primary orderly-only" style="background: #10B981; display: none;" onclick="openTriageModal()">+ Đo Sinh Hiệu (Triage)</button>
+            </div>
+        </div>
+
+        <!-- BANNER THÔNG TIN HÀNH CHÍNH BỆNH NHÂN -->
+        <div class="patient-banner">
+            <div class="patient-identity">
+                <div class="patient-avatar" id="pAvatar">?</div>
+                <div>
+                    <div style="font-size: 0.8rem; color: #38BDF8; font-weight: 700; letter-spacing: 1px;" id="pIdBadge">ĐANG TẢI...</div>
+                    <h2 style="margin: 2px 0 4px 0; font-family: var(--font-serif); font-size: 1.5rem;" id="pFullName">Đang tải thông tin...</h2>
+                    <div style="font-size: 0.85rem; color: #CBD5E1;" id="pDeptDoc">Khoa: -- | BS phụ trách: --</div>
+                </div>
+            </div>
+            <div class="patient-meta-grid">
+                <div class="meta-item"><span>Ngày sinh</span><strong id="pDob">--</strong></div>
+                <div class="meta-item"><span>Giới tính</span><strong id="pGender">--</strong></div>
+                <div class="meta-item"><span>Điện thoại</span><strong id="pPhone">--</strong></div>
+            </div>
+        </div>
+
+        <!-- TIMELINE LỊCH SỬ KHÁM -->
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E2E8F0; padding-bottom: 1rem; margin-bottom: 1.5rem;">
+                <h3 class="serif-text" style="margin: 0;">Lịch sử Khám Lâm Sàng (Timeline)</h3>
+                <span style="font-size: 0.85rem; color: #64748B;">🔒 Dữ liệu chẩn đoán được bảo vệ bằng AES-256-GCM</span>
+            </div>
+            <div id="recordsContainer" class="timeline-container">
+                <p style="color: #64748B;">Đang tải lịch sử khám...</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- MODAL ĐIỀU DƯỠNG: NHẬP SINH HIỆU -->
+    <div id="triageModal" class="modal-overlay">
+        <div class="modal-content">
+            <h3 class="serif-text" style="margin-bottom: 1.25rem; color: #0F172A;">🩺 Nhập Chỉ Số Sinh Hiệu (Triage)</h3>
+            <div class="modal-vitals-grid">
+                <div><label>Huyết áp (mmHg)</label><input type="text" id="t_bp" class="form-input" placeholder="VD: 120/80"></div>
+                <div><label>Mạch (bpm)</label><input type="number" id="t_pulse" class="form-input" placeholder="VD: 75"></div>
+                <div><label>Nhiệt độ (°C)</label><input type="number" step="0.1" id="t_temp" class="form-input" placeholder="VD: 37.0"></div>
+                <div><label>SpO2 (%)</label><input type="number" id="t_spo2" class="form-input" placeholder="VD: 98"></div>
+                <div><label>Cân nặng (kg)</label><input type="number" step="0.1" id="t_weight" class="form-input" placeholder="VD: 65"></div>
+                <div><label>Chiều cao (cm)</label><input type="number" id="t_height" class="form-input" placeholder="VD: 170"></div>
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button class="btn-primary" style="flex: 1; background: #10B981;" onclick="saveTriage()">Lưu Phiếu Sinh Hiệu</button>
+                <button class="btn-primary" style="background: #94A3B8;" onclick="closeModal('triageModal')">Hủy</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL CHUNG: GIẢI MÃ MẬT KHẨU ZERO TRUST -->
+    <div id="passwordModal" class="modal-overlay">
+        <div class="modal-content" style="width: 420px; text-align: center;">
+            <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">🔒</div>
+            <h3 class="serif-text" style="margin-bottom: 0.5rem;">Zero Trust Verification</h3>
+            <p style="font-size: 0.9rem; color: #64748B; margin-bottom: 1.25rem;">
+                Nhập mật khẩu tài khoản của bạn để xác minh danh tính trước khi giải mã y án.
+            </p>
+            <input type="hidden" id="pwd_record_id">
+            <input type="password" id="decryptPassword" class="form-input" placeholder="Nhập mật khẩu..." style="margin-bottom: 1.25rem; text-align: center;">
+            <div style="display: flex; gap: 10px;">
+                <button class="btn-primary" style="flex: 1;" onclick="confirmDecrypt()">Mở khóa Y án</button>
+                <button class="btn-primary" style="background: #94A3B8;" onclick="closeModal('passwordModal')">Hủy</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="public/js/common.js"></script>
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const patientId = urlParams.get('id');
+        const role = localStorage.getItem('role');
+        const username = localStorage.getItem('username');
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            if (!username || !localStorage.getItem('jwt_token')) { window.location.href = 'login.html'; return; }
+            if (!patientId) { alert("Thiếu mã bệnh nhân!"); window.location.href = 'dashboard.html'; return; }
+
+            renderSidebar('detail');
+            if (role === 'orderly') document.querySelector('.orderly-only').style.display = 'inline-block';
+
+            loadPatientInfo();
+            loadTimeline();
+        });
+
+        async function loadPatientInfo() {
+            document.getElementById('pIdBadge').innerText = `MÃ HỒ SƠ: ${patientId.toUpperCase()}`;
+            try {
+                const res = await authFetch(`/patients/${encodeURIComponent(patientId)}`);
+                if (res.status === 403) {
+                    const err = await res.json();
+                    alert("⛔ " + (err.detail || "Bạn không có quyền xem hồ sơ này!"));
+                    window.location.href = 'dashboard.html';
+                    return;
+                }
+                if (res.ok) {
+                    const data = await res.json();
+                    const p = data.patient;
+                    document.getElementById('pFullName').innerText = p.full_name;
+                    document.getElementById('pAvatar').innerText = p.full_name.charAt(0).toUpperCase();
+                    document.getElementById('pDeptDoc').innerText = `Khoa: ${p.department || 'Chưa phân khoa'}  •  BS phụ trách: ${p.assigned_doctor || 'Chưa chỉ định'}`;
+                    document.getElementById('pDob').innerText = p.date_of_birth || '--';
+                    document.getElementById('pGender').innerText = p.gender || '--';
+                    document.getElementById('pPhone').innerText = p.phone || '--';
+                }
+            } catch (e) { console.error("Lỗi tải thông tin bệnh nhân:", e); }
+        }
+
+        async function loadTimeline() {
+            try {
+                const res = await authFetch(`/patients/${encodeURIComponent(patientId)}/records`);
+                if (res.status === 403) {
+                    const err = await res.json();
+                    alert("⛔ " + (err.detail || "Bạn không có quyền xem hồ sơ này!"));
+                    window.location.href = 'dashboard.html';
+                    return;
+                }
+                const data = await res.json();
+                const container = document.getElementById('recordsContainer');
+                container.innerHTML = '';
+
+                if (!data.records || data.records.length === 0) {
+                    container.innerHTML = '<p style="color: #64748B; font-style: italic;">Bệnh nhân chưa có lịch sử khám nào.</p>';
+                    return;
+                }
+
+                data.records.forEach(rec => {
+                    const dateStr = new Date(rec.visit_date).toLocaleString('vi-VN');
+                    
+                    let statusBadge = '';
+                    if (rec.status === 'triage') statusBadge = `<span class="status-badge bg-triage">⏳ Chờ Bác sĩ khám</span>`;
+                    else if (rec.status === 'testing') statusBadge = `<span class="status-badge bg-testing">🧪 Đang đợi KQ Xét nghiệm</span>`;
+                    else if (rec.status === 'completed') statusBadge = `<span class="status-badge bg-completed">📋 Đã có Y lệnh (Chờ phát thuốc)</span>`;
+                    else if (rec.status === 'dispensed') statusBadge = `<span class="status-badge bg-dispensed">✅ Hoàn tất (Đã phát thuốc)</span>`;
+
+                    const vitalsHtml = `
+                        <div style="font-size: 0.82rem; color: #64748B; margin-bottom: 0.5rem;">
+                            Chỉ số sinh hiệu (Đo bởi Điều dưỡng: <b>${rec.orderly_username || '--'}</b>)
+                        </div>
+                        <div class="vitals-display-grid">
+                            <div class="vital-pill"><div class="v-label">Huyết áp</div><div class="v-val" style="color: #DC2626;">${rec.blood_pressure || '--'}</div></div>
+                            <div class="vital-pill"><div class="v-label">Mạch</div><div class="v-val">${rec.pulse || '--'} <small style="font-size:0.7rem;color:#64748B;">bpm</small></div></div>
+                            <div class="vital-pill"><div class="v-label">Nhiệt độ</div><div class="v-val">${rec.temperature || '--'} °C</div></div>
+                            <div class="vital-pill"><div class="v-label">SpO2</div><div class="v-val" style="color: #2563EB;">${rec.spo2 || '--'}%</div></div>
+                            <div class="vital-pill"><div class="v-label">BMI</div><div class="v-val">${rec.bmi || '--'}</div></div>
+                        </div>
+                    `;
+
+                    let clinicalHtml = '';
+                    let actionHtml = '';
+
+                    if (rec.status === 'triage' || rec.status === 'testing') {
+                        clinicalHtml = `<div class="clinical-box clinical-waiting">⏳ Bệnh nhân đã có chỉ số sinh hiệu, đang chờ Bác sĩ tiến hành khám lâm sàng và kê đơn.</div>`;
+                        if (role === 'doctor') {
+                            actionHtml = `<button class="btn-primary" style="background: #10B981;" onclick="goToDoctorWorkspace()">🩺 Tiến hành Khám & Kê đơn &rarr;</button>`;
+                        }
+                    } else {
+                        clinicalHtml = `
+                            <div id="enc_${rec.id}" class="clinical-box clinical-encrypted">
+                                <span class="blur-text" style="font-family: monospace;">AES256GCM_PROTECTED_CLINICAL_RECORD_DATA_LOCKED</span>
+                                <span style="font-size: 0.8rem; font-weight: 600; white-space: nowrap;">🔒 Đã mã hóa AES-256-GCM</span>
+                            </div>
+                        `;
+                        
+                        if (['doctor', 'patient', 'nurse'].includes(role)) {
+                            actionHtml += `<button class="btn-primary" style="background: #475569; margin-right: 10px;" onclick="openDecryptModal(${rec.id})">🔓 Giải mã Y án</button>`;
+                        }
+                        if (role === 'nurse' && rec.status === 'completed') {
+                            actionHtml += `<button class="btn-primary" style="background: #10B981;" onclick="dispenseMedicine(${rec.id})">💊 Xác nhận Phát thuốc</button>`;
+                        }
+                    }
+
+                    container.innerHTML += `
+                        <div class="timeline-card">
+                            <div class="timeline-dot"></div>
+                            <div class="timeline-header">
+                                <div class="visit-date">📅 Lượt khám: ${dateStr} <span style="color:#94A3B8; font-weight:400; font-size:0.85rem;">(Phiếu #${rec.id})</span></div>
+                                ${statusBadge}
+                            </div>
+                            ${vitalsHtml}
+                            ${clinicalHtml}
+                            ${actionHtml ? `<div style="margin-top: 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem;">${actionHtml}</div>` : ''}
+                        </div>
+                    `;
+                });
+            } catch(e) { console.error(e); }
+        }
+
+        function goToDoctorWorkspace() {
+            window.location.href = `doctor-workspace.html?patient=${encodeURIComponent(patientId.toLowerCase())}`;
+        }
+
+        function openTriageModal() { document.getElementById('triageModal').style.display = 'flex'; }
+        function openDecryptModal(id) {
+            document.getElementById('pwd_record_id').value = id;
+            document.getElementById('decryptPassword').value = '';
+            document.getElementById('passwordModal').style.display = 'flex';
+            document.getElementById('decryptPassword').focus();
+        }
+        function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+        async function saveTriage() {
+            const payload = {
+                blood_pressure: document.getElementById('t_bp').value.trim(),
+                pulse: parseInt(document.getElementById('t_pulse').value || 0),
+                temperature: parseFloat(document.getElementById('t_temp').value || 0),
+                spo2: parseInt(document.getElementById('t_spo2').value || 0),
+                weight: parseFloat(document.getElementById('t_weight').value || 0),
+                height: parseFloat(document.getElementById('t_height').value || 0)
+            };
+
+            if (!payload.blood_pressure || !payload.pulse || !payload.temperature || !payload.spo2) {
+                alert("Vui lòng nhập đầy đủ huyết áp, mạch, nhiệt độ và SpO2!");
+                return;
+            }
+
+            const res = await authFetch(`/patients/${encodeURIComponent(patientId)}/triage`, {
+                method: 'POST',
+                body: JSON.stringify(payload)
+            });
+            if (res.ok) {
+                alert("✅ Đã lưu chỉ số sinh hiệu thành công!");
+                closeModal('triageModal');
+                loadTimeline();
+            } else {
+                alert("❌ Lỗi khi lưu sinh hiệu!");
+            }
+        }
+
+        async function confirmDecrypt() {
+            const id = document.getElementById('pwd_record_id').value;
+            const pwd = document.getElementById('decryptPassword').value;
+            if (!pwd) { alert("Vui lòng nhập mật khẩu!"); return; }
+
+            try {
+                const res = await authFetch(`/records/${id}/decrypt`, {
+                    method: 'POST',
+                    body: JSON.stringify({ username, password: pwd })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    const block = document.getElementById(`enc_${id}`);
+                    block.className = 'clinical-box clinical-decrypted';
+                    const formattedHtml = data.decrypted_data
+                        .split(' | ')
+                        .map(item => `<div style="margin-bottom: 4px;">• ${item}</div>`)
+                        .join('');
+                    block.innerHTML = `<div style="font-weight:700; margin-bottom:6px; color:#15803D;">🔓 Nội dung Y án đã giải mã:</div>${formattedHtml}`;
+                    closeModal('passwordModal');
+                } else if (res.status === 403) {
+                    window.location.href = 'locked.html';
+                } else {
+                    alert("❌ " + data.detail);
+                }
+            } catch(e) { alert("Lỗi kết nối Backend"); }
+        }
+
+        async function dispenseMedicine(recordId) {
+            if (!confirm("Xác nhận bạn đã phát thuốc và hoàn tất y lệnh cho phiếu khám này?")) return;
+            try {
+                const res = await authFetch(`/records/${recordId}/dispense`, { method: 'PUT' });
+                if (res.ok) {
+                    alert("✅ Đã xác nhận phát thuốc thành công!");
+                    loadTimeline();
+                } else {
+                    const data = await res.json();
+                    alert("Lỗi: " + data.detail);
+                }
+            } catch(e) { alert("Lỗi kết nối Backend"); }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,171 @@
+<!-- ai-dashboard.html -->
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Admin Dashboard | EHR System</title>
+    <link rel="stylesheet" href="public/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; margin-bottom: 2rem; }
+        .metric-card { background: white; padding: 2rem 1.5rem; border-radius: 12px; border: 1px solid var(--border-color); text-align: center; }
+        .metric-title { font-size: 0.95rem; font-weight: 600; color: var(--text-main); margin-bottom: 1rem; }
+        .metric-value { font-size: 2.2rem; font-family: var(--font-serif); color: var(--primary-navy); transition: color 0.3s; }
+        .badge-warning { padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600; background: #FEE2E2; color: #DC2626; }
+        .btn-outline { border: 1px solid var(--border-color); background: #F8FAFC; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; font-weight: 500; font-family: var(--font-sans); }
+        .btn-outline:hover { background: #E2E8F0; }
+    </style>
+</head>
+<body>
+    <aside class="sidebar admin-sidebar">
+        <h2 class="sidebar-title" style="color: #38BDF8;">AI SECURITY</h2>
+        <ul class="nav-menu">
+            <li class="nav-item"><a href="ai-dashboard.html" class="active">Giám sát AI (Dashboard)</a></li>
+            <li class="nav-item"><a href="admin-users.html">Quản lý Tài khoản & Phân quyền</a></li>
+        </ul>
+        <div style="margin-top: auto;">
+            <ul class="nav-menu"><li class="nav-item"><a href="javascript:void(0)" onclick="logout()">Đăng xuất</a></li></ul>
+        </div>
+    </aside>
+
+    <main class="main-wrapper">
+        <div class="header" style="display: flex; justify-content: space-between; align-items: center;">
+            <h2 class="serif-text">Hệ thống Giám sát An ninh AI (Real-time UEBA)</h2>
+            <span class="role-badge" style="background: #0F172A;">Master Admin</span>
+        </div>
+
+        <div class="grid-3">
+            <div class="metric-card">
+                <div class="metric-title">Độ trễ hệ thống (Latency)</div>
+                <div class="metric-value" id="valLatency">--</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-title">Lưu lượng (Request/phút)</div>
+                <div class="metric-value" id="valReq">--</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-title">Tỷ lệ đánh chặn AI</div>
+                <div class="metric-value" id="valBlockRate" style="color: #DC2626;">--</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3 class="serif-text" style="margin-bottom: 1.5rem; display: flex; justify-content: space-between;">
+                Biểu đồ Anomaly Score (Điểm bất thường)
+                <span style="font-size: 0.85rem; color: #10B981;">● Live Updates</span>
+            </h3>
+            <div style="width: 100%; height: 300px;">
+                <canvas id="anomalyChart"></canvas>
+            </div>
+        </div>
+
+        <div class="card" style="padding: 0; overflow: hidden; margin-top: 2rem;">
+            <div style="padding: 1.5rem; border-bottom: 1px solid var(--border-color); background: #FEF2F2;">
+                <h3 class="serif-text" style="color: #DC2626;">🚨 Tài khoản đang bị AI cách ly</h3>
+            </div>
+            <table class="data-table">
+                <tbody id="blockedList">
+                    <tr><td style="text-align: center; padding: 2rem;">Đang quét dữ liệu...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <script src="public/js/common.js"></script>
+    <script>
+        if (!localStorage.getItem('jwt_token') || localStorage.getItem('role') !== 'admin') {
+            alert("Khu vực cấm! Chỉ dành cho Master Admin.");
+            window.location.href = 'login.html';
+        }
+
+        const ctx = document.getElementById('anomalyChart').getContext('2d');
+        let gradient = ctx.createLinearGradient(0, 0, 0, 300);
+        gradient.addColorStop(0, 'rgba(220, 38, 38, 0.5)');
+        gradient.addColorStop(1, 'rgba(220, 38, 38, 0.0)');
+
+        let anomalyChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [], 
+                datasets: [{
+                    label: 'Anomaly Score (0-100)',
+                    data: [], 
+                    borderColor: '#DC2626', 
+                    backgroundColor: gradient,
+                    borderWidth: 2,
+                    tension: 0.4, 
+                    fill: true, 
+                    pointBackgroundColor: '#FFFFFF',
+                    pointBorderColor: '#DC2626',
+                    pointRadius: 5,
+                    pointHoverRadius: 7
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, max: 100, grid: { color: '#F1F5F9' }, border: { display: false } },
+                    x: { grid: { display: false }, border: { display: false } }
+                }
+            }
+        });
+
+        async function fetchAIMetrics() {
+            try {
+                const response = await authFetch('/admin/ai-metrics');
+                if (response.ok) {
+                    const data = await response.json();
+
+                    document.getElementById('valLatency').innerText = data.latency;
+                    document.getElementById('valReq').innerText = data.requests_per_min;
+                    document.getElementById('valBlockRate').innerText = data.block_rate;
+
+                    anomalyChart.data.labels = data.chart_labels;
+                    anomalyChart.data.datasets[0].data = data.chart_scores;
+                    anomalyChart.update();
+
+                    const tbody = document.getElementById('blockedList');
+                    tbody.innerHTML = '';
+                    
+                    if (data.blocked_users.length === 0) {
+                        tbody.innerHTML = '<tr><td style="text-align: center; padding: 2rem; color: #10B981; font-weight: bold;">Hệ thống an toàn. Không có tài khoản nào bị cách ly.</td></tr>';
+                    } else {
+                        data.blocked_users.forEach(user => {
+                            const email = user.email ? user.email : "Không có Email";
+                            const row = `
+                                <tr>
+                                    <td style="padding: 1.5rem 1rem;">
+                                        <div style="font-weight: 600; margin-bottom: 0.25rem;">Hành vi rủi ro cao - Tài khoản: ${user.username}</div>
+                                        <div style="color: var(--text-muted); font-family: monospace;">Liên hệ: ${email} | IP: ${user.ip_address || '--'}</div>
+                                    </td>
+                                    <td style="text-align: right; padding: 1.5rem 1rem;">
+                                        <span class="badge-warning" style="margin-right: 1rem;">Bị khóa bởi AI</span>
+                                        <button class="btn-outline" onclick="unblockUser(${user.id}, '${user.username}')">Mở Khóa</button>
+                                    </td>
+                                </tr>
+                            `;
+                            tbody.innerHTML += row;
+                        });
+                    }
+                }
+            } catch (error) { console.error("Lỗi kết nối AI Dashboard"); }
+        }
+
+        async function unblockUser(userId, username) {
+            if (!confirm(`Xác nhận mở khóa cho tài khoản [${username}]?`)) return;
+            try {
+                const response = await authFetch(`/admin/users/${userId}/status?status=active`, { method: 'PUT' });
+                if (response.ok) {
+                    alert(`Đã mở khóa tài khoản ${username} thành công!`);
+                    fetchAIMetrics();
+                }
+            } catch (error) { alert("Lỗi hệ thống"); }
+        }
+
+        fetchAIMetrics();
+        setInterval(fetchAIMetrics, 5000);
+    </script>
+</body>
+</html>

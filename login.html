@@ -1,0 +1,188 @@
+<!-- login.html -->
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đăng nhập | EHR Zero Trust</title>
+    <link rel="stylesheet" href="public/css/style.css">
+    
+    <style>
+        body, html { margin: 0; padding: 0; height: 100vh; overflow: hidden; font-family: var(--font-sans); display: flex; }
+        .login-left { flex: 1; background-color: var(--primary-navy); color: white; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 2rem; }
+        .shield-icon { width: 90px; height: 90px; margin-bottom: 2rem; stroke: white; stroke-width: 1.5; fill: none; }
+        .brand-title { font-family: var(--font-serif); font-size: 2.5rem; letter-spacing: 2px; margin-bottom: 1rem; }
+        .brand-slogan { color: #94A3B8; font-size: 1.1rem; font-weight: 400; }
+        
+        .login-right { flex: 1; background-color: white; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 2rem; }
+        .login-form-container { width: 100%; max-width: 380px; }
+        .login-title { font-family: var(--font-serif); font-size: 2rem; color: var(--text-main); margin-bottom: 2.5rem; text-align: center; letter-spacing: 1px; }
+        .input-group { margin-bottom: 1.5rem; position: relative; }
+        .input-group label { display: block; font-weight: 500; margin-bottom: 0.5rem; color: var(--text-main); font-size: 0.95rem; }
+        
+        .login-input { width: 100%; padding: 0.85rem 1rem; border: 1px solid var(--border-color); border-radius: 6px; outline: none; font-size: 1rem; font-family: var(--font-sans); transition: border-color 0.3s; box-sizing: border-box; background: #F8FAFC; }
+        .login-input:focus { border-color: #3B82F6; background: #fff; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1); }
+        .eye-icon { position: absolute; right: 12px; top: 38px; width: 20px; height: 20px; stroke: #94A3B8; cursor: pointer; fill: none; stroke-width: 2; }
+        
+        .btn-login { width: 100%; padding: 0.85rem; background-color: var(--primary-blue); color: white; border: none; border-radius: 6px; font-size: 1.05rem; font-weight: 600; cursor: pointer; margin-top: 1rem; transition: all 0.3s; font-family: var(--font-sans); }
+        .btn-login:hover { background-color: var(--primary-blue-hover); transform: translateY(-2px); box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25); }
+        .login-footer { margin-top: 3rem; text-align: center; font-size: 0.8rem; color: #94A3B8; }
+    </style>
+</head>
+<body>
+    <div class="login-left">
+        <svg class="shield-icon" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+        </svg>
+        <h1 class="brand-title">EHR SYSTEM</h1>
+        <p class="brand-slogan">Never trust, always verify.</p>
+    </div>
+
+    <div class="login-right">
+        <div class="login-form-container">
+            <h2 class="login-title">ĐĂNG NHẬP</h2>
+            
+            <form id="loginForm">
+                <div class="input-group">
+                    <label>Tên đăng nhập</label>
+                    <input type="text" class="login-input" id="usernameField" placeholder="Nhập tài khoản..." required>
+                </div>
+                <div class="input-group">
+                    <label>Mật khẩu</label>
+                    <input type="password" class="login-input" id="passwordField" placeholder="Nhập mật khẩu..." required>
+                    <svg class="eye-icon" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" onclick="togglePassword()">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                        <circle cx="12" cy="12" r="3"></circle>
+                    </svg>
+                </div>
+                <button type="submit" class="btn-login">Đăng Nhập</button>
+            </form>
+
+            <div id="otpSection" style="display: none; text-align: center;">
+                <h3 style="margin-bottom:10px; color:#3B82F6;">Xác thực 2 Bước (Email)</h3>
+                <p style="font-size:0.9rem; color:#64748B; margin-bottom:15px;">Mã OTP 6 số đã được gửi tới email của bạn. Vui lòng kiểm tra hộp thư.</p>
+                <div class="input-group">
+                    <input type="text" id="otpField" class="login-input" placeholder="Nhập mã 6 số..." maxlength="6" style="text-align:center; font-size:1.5rem; letter-spacing: 5px; font-weight:bold;">
+                </div>
+                <p id="countdownText" style="color:#EF4444; font-weight:bold; margin-bottom:15px;">Hết hạn sau: <span id="timer">30</span>s</p>
+                <button type="button" class="btn-login" id="btnSubmitOTP" onclick="submitOTP()">Xác Nhận OTP</button>
+            </div>
+
+            <div class="login-footer">
+                By continuing, you agree to our Terms and Privacy Policy.
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let tempUsername = ""; 
+        let countdownInterval;
+
+        function togglePassword() {
+            const passField = document.getElementById("passwordField");
+            if (passField.type === "password") { passField.type = "text"; } 
+            else { passField.type = "password"; }
+        }
+        
+        document.getElementById('loginForm').addEventListener('submit', async function(e) {
+            e.preventDefault(); 
+            const user = document.getElementById('usernameField').value;
+            const pass = document.getElementById('passwordField').value;
+
+            const formData = new URLSearchParams();
+            formData.append('username', user);
+            formData.append('password', pass);
+
+            try {
+                const response = await fetch('http://localhost:8000/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    if (data.require_otp) {
+                        tempUsername = user;
+                        document.getElementById('loginForm').style.display = 'none';
+                        document.getElementById('otpSection').style.display = 'block';
+                        startCountdown(30);
+                    } else if (data.access_token) {
+                        localStorage.setItem('jwt_token', data.access_token);
+                        localStorage.setItem('username', data.username);
+                        localStorage.setItem('role', data.role);
+                        localStorage.setItem('abac_scope', data.abac_scope);
+                        
+                        if (data.role === 'admin') window.location.href = 'admin-users.html'; 
+                        else window.location.href = 'dashboard.html';
+                    }
+                } else {
+                    if (response.status === 403) {
+                        window.location.href = 'locked.html';
+                    } else {
+                        alert("Đăng nhập thất bại: " + (data.detail || "Sai thông tin"));
+                    }
+                }
+            } catch (error) {
+                alert("Lỗi kết nối! Backend chưa chạy.");
+            }
+        });
+
+        function startCountdown(seconds) {
+            let timeLeft = seconds;
+            const timerEl = document.getElementById('timer');
+            
+            countdownInterval = setInterval(() => {
+                timeLeft--;
+                timerEl.innerText = timeLeft;
+                if (timeLeft <= 0) {
+                    clearInterval(countdownInterval);
+                    document.getElementById('countdownText').innerText = "Mã OTP đã hết hạn! Vui lòng F5 tải lại trang.";
+                    const btn = document.getElementById('btnSubmitOTP');
+                    btn.disabled = true;
+                    btn.style.background = "#94A3B8";
+                    btn.style.cursor = "not-allowed";
+                }
+            }, 1000);
+        }
+
+        async function submitOTP() {
+            const otpValue = document.getElementById('otpField').value;
+            if (otpValue.length !== 6) {
+                alert("Vui lòng nhập đủ 6 số OTP!"); return;
+            }
+
+            try {
+                const response = await fetch('http://localhost:8000/verify-otp', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: tempUsername, otp: otpValue })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    clearInterval(countdownInterval);
+                    
+                    localStorage.setItem('jwt_token', data.access_token);
+                    localStorage.setItem('username', data.username);
+                    localStorage.setItem('role', data.role);
+                    localStorage.setItem('abac_scope', data.abac_scope);
+                    
+                    if (data.role === 'admin') window.location.href = 'admin-users.html'; 
+                    else window.location.href = 'dashboard.html';
+                } else {
+                    if (response.status === 403) {
+                        window.location.href = 'locked.html';
+                    } else {
+                        alert("Lỗi: " + data.detail);
+                    }
+                }
+            } catch (error) {
+                alert("Lỗi kết nối Backend lúc xác thực OTP!");
+            }
+        }
+    </script>
+</body>
+</html>

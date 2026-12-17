@@ -1,0 +1,402 @@
+<!-- views/doctor-workspace.html -->
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Không gian làm việc Bác sĩ | EHR System</title>
+    <link rel="stylesheet" href="public/css/style.css">
+    <style>
+        .tabs { display: flex; gap: 1rem; margin-bottom: 1.5rem; border-bottom: 2px solid var(--border-color); padding-bottom: 0.5rem; }
+        .tab-btn { background: none; border: none; font-size: 1.05rem; font-weight: 600; color: var(--text-muted); cursor: pointer; padding: 0.5rem 1rem; border-radius: 6px; transition: all 0.2s; }
+        .tab-btn.active { color: var(--primary-blue); background: #EFF6FF; }
+        .tab-btn:hover:not(.active) { background: #F8FAFC; }
+        
+        .panel { display: none; }
+        .panel.active { display: block; }
+        
+        .badge-status { padding: 4px 10px; border-radius: 99px; font-size: 0.8rem; font-weight: bold; }
+        .vitals-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+        .vital-card { background: #F8FAFC; padding: 1rem; border-radius: 8px; border: 1px solid var(--border-color); text-align: center; }
+        .vital-value { font-size: 1.5rem; font-weight: bold; color: var(--primary-navy); margin-top: 0.5rem; }
+        
+        .history-item { padding: 1rem; border-left: 3px solid var(--primary-blue); background: #F8FAFC; margin-bottom: 1rem; border-radius: 0 8px 8px 0; }
+    </style>
+</head>
+<body>
+    <aside class="sidebar">
+        <h2 class="sidebar-title">EHR SYSTEM</h2>
+        <ul class="nav-menu" id="dynamicSidebarMenu"></ul>
+
+        <div style="margin-top: auto;">
+            <ul class="nav-menu">
+                <li class="nav-item"><a href="settings.html">Cài Đặt Cá Nhân</a></li>
+                <li class="nav-item">
+                    <a href="javascript:void(0)" onclick="logout()" style="color: #f83838; font-weight: bold;">Đăng xuất</a>
+                </li>
+            </ul>
+        </div>
+    </aside>
+
+    <main class="main-wrapper">
+        <div class="header">
+            <h2 class="serif-text">Phòng Khám Lâm Sàng</h2>
+            <div style="font-weight: 600; color: var(--primary-navy);" id="doctorNameDisplay">BS. Đang tải...</div>
+        </div>
+
+        <div id="main-dashboard">
+            <div class="tabs">
+                <button class="tab-btn active" onclick="switchTab('appointments', this)">📅 Lịch khám hôm nay</button>
+                <button class="tab-btn" onclick="switchTab('patients', this)">👥 Bệnh nhân phụ trách</button>
+            </div>
+
+            <!-- TAB 1: LỊCH KHÁM -->
+            <div id="tab-appointments" class="panel active card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                    <h3 class="serif-text">Danh sách chờ khám</h3>
+                    <input type="date" id="filterDate" class="form-input" style="width: auto; padding: 0.4rem;" onchange="loadMyAppointments()">
+                </div>
+                <table class="data-table" style="width: 100%;">
+                    <thead>
+                        <tr><th>Thời gian</th> <th>Mã BN (Tài khoản)</th> <th>Khoa khám</th> <th>Trạng thái</th> <th>Thao tác</th></tr>
+                    </thead>
+                    <tbody id="appointmentTableBody">
+                        <tr><td colspan="5" style="text-align:center;">Đang tải...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- TAB 2: BỆNH NHÂN CỦA TÔI -->
+            <div id="tab-patients" class="panel card">
+                <h3 class="serif-text" style="margin-bottom: 1rem;">Bệnh nhân được chỉ định đích danh</h3>
+                <table class="data-table" style="width: 100%;">
+                    <thead>
+                        <tr><th>Mã Hồ Sơ</th> <th>Họ Tên</th> <th>Ngày sinh</th> <th>Giới tính</th> <th>Liên hệ</th> <th>Thao tác</th></tr>
+                    </thead>
+                    <tbody id="myPatientsBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- PHÒNG KHÁM (HIỂN THỊ KHI BẤM "VÀO KHÁM") -->
+        <div id="clinic-room" style="display: none;">
+            <button onclick="exitClinic()" class="btn-primary" style="background: #64748B; margin-bottom: 1rem;">&larr; Quay lại danh sách</button>
+            
+            <div class="grid-2">
+                <!-- CỘT TRÁI: THÔNG TIN & CHỈ SỐ -->
+                <div>
+                    <div class="card" style="margin-bottom: 1rem;">
+                        <h3 class="serif-text" style="color: var(--primary-navy); margin-bottom: 1rem;">Đang khám: <span id="currentPatientId"></span></h3>
+                        <div id="vitalsContainer">
+                            <p style="color: #64748B; font-style: italic;">Điều dưỡng chưa nhập sinh hiệu cho lần khám này.</p>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3 class="serif-text" style="margin-bottom: 1rem;">Lịch sử khám (Gần đây)</h3>
+                        <div id="historyContainer" style="max-height: 300px; overflow-y: auto;"></div>
+                    </div>
+                </div>
+
+                <!-- CỘT PHẢI: Y LỆNH & CHẨN ĐOÁN -->
+                <div>
+                    <div class="card" style="margin-bottom: 1rem; border-top: 4px solid #3B82F6;">
+                        <h3 class="serif-text" style="margin-bottom: 1rem;">1. Chỉ định Cận lâm sàng (Lab Orders)</h3>
+                        <textarea id="labTests" class="form-input" placeholder="VD: Xét nghiệm máu tổng quát, X-Quang ngực thẳng..." rows="3" style="width: 100%; margin-bottom: 0.5rem;"></textarea>
+                        <input type="text" id="labNotes" class="form-input" placeholder="Ghi chú thêm..." style="width: 100%; margin-bottom: 1rem;">
+                        <button onclick="submitLabOrder()" class="btn-primary" style="background: #3B82F6; width: 100%;">Gửi Y lệnh Xét nghiệm</button>
+                    </div>
+
+                    <div class="card" style="border-top: 4px solid #10B981;">
+                        <h3 class="serif-text" style="margin-bottom: 1rem;">2. Chẩn đoán & Kê đơn </h3>
+                        <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+                            <input type="text" id="diagComplaint" class="form-input" placeholder="Lý do khám..." style="flex: 1;">
+                            <input type="text" id="diagIcd" class="form-input" placeholder="Mã ICD-10" style="width: 120px;">
+                        </div>
+                        <input type="text" id="diagAnamnesis" class="form-input" placeholder="Tiền sử bệnh..." style="width: 100%; margin-bottom: 10px;">
+                        <input type="text" id="diagExam" class="form-input" placeholder="Khám thực thể..." style="width: 100%; margin-bottom: 10px;">
+                        <input type="text" id="diagLabResult" class="form-input" placeholder="Kết quả cận lâm sàng (nếu có)..." style="width: 100%; margin-bottom: 10px;">
+                        <textarea id="diagPrescription" class="form-input" placeholder="Đơn thuốc..." rows="3" style="width: 100%; margin-bottom: 1rem;"></textarea>
+                        
+                        <div style="background: #FEF2F2; padding: 10px; border-radius: 6px; margin-bottom: 1rem; font-size: 0.85rem; color: #991B1B;">
+                            🔒 <b>Zero Trust:</b> Dữ liệu này sẽ được mã hóa AES-256-GCM toàn phần trước khi lưu vào CSDL.
+                        </div>
+                        <button onclick="submitDiagnosis()" class="btn-primary" style="background: #10B981; width: 100%;">Lưu Y án & Hoàn tất</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="public/js/common.js"></script>
+    <script>
+        const username = localStorage.getItem('username');
+        const role = localStorage.getItem('role');
+        let currentRecordId = null; 
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (!username || !localStorage.getItem('jwt_token') || role !== 'doctor') {
+                alert("Truy cập từ chối! Chỉ dành cho Bác sĩ.");
+                window.location.href = 'login.html';
+                return;
+            }
+            renderSidebar('workspace');
+            document.getElementById('doctorNameDisplay').innerText = `BS. ${username}`;
+            
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('filterDate').value = today;
+
+            loadMyAppointments();
+            loadMyPatients();
+
+            const urlParams = new URLSearchParams(window.location.search);
+            const autoPatient = urlParams.get('patient');
+            if (autoPatient) {
+                enterClinic(autoPatient);
+            }
+        });
+
+        function switchTab(tabName, btnEl) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.panel').forEach(panel => panel.classList.remove('active'));
+            if (btnEl) btnEl.classList.add('active');
+            document.getElementById(`tab-${tabName}`).classList.add('active');
+        }
+
+        // ==========================================
+        // 1. LẤY LỊCH KHÁM THEO NGÀY VÀ THEO QUYỀN ABAC
+        // ==========================================
+        async function loadMyAppointments() {
+            const selectedDate = document.getElementById('filterDate').value;
+            
+            let allowedIds = ["ALL"]; 
+            try {
+                const rawScope = localStorage.getItem('abac_scope');
+                if (rawScope && rawScope !== 'null' && rawScope !== 'undefined') {
+                    const parsed = JSON.parse(rawScope);
+                    if (Array.isArray(parsed)) {
+                        allowedIds = parsed.map(id => id.toLowerCase());
+                    }
+                }
+            } catch(e) { console.warn("Lỗi phân tích quyền ABAC"); }
+
+            try {
+                const res = await authFetch('/appointments');
+                const data = await res.json();
+                const tbody = document.getElementById('appointmentTableBody');
+                tbody.innerHTML = '';
+                
+                if (!data.appointments || data.appointments.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding: 2rem;">Không có lịch khám nào trong danh sách.</td></tr>';
+                    return;
+                }
+
+                let filteredApps = data.appointments.filter(app => app.appointment_date === selectedDate);
+                
+                if (!allowedIds.includes("all")) {
+                    filteredApps = filteredApps.filter(app => {
+                        const patientUser = app.patient_username.toLowerCase();
+                        return allowedIds.includes(patientUser);
+                    });
+                }
+
+                if (filteredApps.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding: 2rem; color: #64748B;">Không có lịch khám nào của bạn cho ngày ${selectedDate}.</td></tr>`;
+                    return;
+                }
+
+                filteredApps.forEach(app => {
+                    let badge = '';
+                    let actionBtn = '';
+
+                    if (app.status === 'completed' || app.status === 'dispensed') {
+                        badge = `<span class="badge-status" style="background: #D1FAE5; color: #065F46;">✅ Đã khám xong</span>`;
+                        actionBtn = `<button onclick="enterClinic('${app.patient_username}')" class="btn-primary" style="padding: 4px 12px; font-size: 0.85rem; background: #64748B;">Xem lại Hồ sơ</button>`;
+                    } else if (app.status === 'triage') {
+                        badge = `<span class="badge-status" style="background: #BBF7D0; color: #166534;">🩺 Đã đo sinh hiệu (Sẵn sàng)</span>`;
+                        actionBtn = `<button onclick="enterClinic('${app.patient_username}')" class="btn-primary" style="padding: 4px 12px; font-size: 0.85rem; background: #10B981;">Vào Khám</button>`;
+                    } else if (app.status === 'testing') {
+                        badge = `<span class="badge-status" style="background: #DBEAFE; color: #1E40AF;">🧪 Đang đợi KQ Xét nghiệm</span>`;
+                        actionBtn = `<button onclick="enterClinic('${app.patient_username}')" class="btn-primary" style="padding: 4px 12px; font-size: 0.85rem; background: #3B82F6;">Xem Kết quả</button>`;
+                    } else {
+                        badge = `<span class="badge-status" style="background: #FEF08A; color: #854D0E;">⚠️ Chưa đo sinh hiệu</span>`;
+                        actionBtn = `<span style="color: #94A3B8; font-size: 0.85rem; font-style: italic;">Chờ Điều dưỡng đo sinh hiệu</span>`;
+                    }
+
+                    tbody.innerHTML += `
+                        <tr>
+                            <td class="font-bold">${app.appointment_time || app.appointment_date}</td>
+                            <td>${app.patient_username}</td>
+                            <td>${app.department}</td>
+                            <td>${badge}</td>
+                            <td>${actionBtn}</td>
+                        </tr>
+                    `;
+                });
+            } catch(e) { console.error("Lỗi tải lịch hẹn:", e); }
+        }
+
+        // ==========================================
+        // 2. LẤY DANH SÁCH BỆNH NHÂN CỦA TÔI
+        // ==========================================
+        async function loadMyPatients() {
+            try {
+                const res = await authFetch('/doctor/my-patients');
+                const data = await res.json();
+                const tbody = document.getElementById('myPatientsBody');
+                tbody.innerHTML = '';
+                
+                data.patients.forEach(p => {
+                    tbody.innerHTML += `
+                        <tr>
+                            <td class="font-bold">${p.id}</td>
+                            <td>${p.full_name}</td>
+                            <td>${p.date_of_birth}</td>
+                            <td>${p.gender}</td>
+                            <td>${p.phone}</td>
+                            <td><button onclick="enterClinic('${p.id.toLowerCase()}')" class="btn-primary" style="padding: 4px 12px; background: #10B981; font-size: 0.85rem;">Xem Hồ Sơ</button></td>
+                        </tr>
+                    `;
+                });
+            } catch(e) { console.error(e); }
+        }
+
+        // ==========================================
+        // 3. VÀO PHÒNG KHÁM LÂM SÀNG
+        // ==========================================
+        async function enterClinic(patientId) {
+            document.getElementById('main-dashboard').style.display = 'none';
+            document.getElementById('clinic-room').style.display = 'block';
+            document.getElementById('currentPatientId').innerText = patientId.toUpperCase();
+            
+            document.getElementById('labTests').value = '';
+            document.getElementById('labNotes').value = '';
+            document.getElementById('diagComplaint').value = '';
+            document.getElementById('diagIcd').value = '';
+            document.getElementById('diagAnamnesis').value = '';
+            document.getElementById('diagExam').value = '';
+            document.getElementById('diagLabResult').value = '';
+            document.getElementById('diagPrescription').value = '';
+            currentRecordId = null;
+
+            const normalizedId = patientId.toUpperCase();
+            loadPatientHistory(normalizedId);
+            loadCurrentVitals(normalizedId);
+        }
+
+        function exitClinic() {
+            document.getElementById('clinic-room').style.display = 'none';
+            document.getElementById('main-dashboard').style.display = 'block';
+            loadMyAppointments(); 
+        }
+
+        async function loadPatientHistory(patientId) {
+            try {
+                const res = await authFetch(`/doctor/patients/${encodeURIComponent(patientId)}/history`);
+                const data = await res.json();
+                const container = document.getElementById('historyContainer');
+                container.innerHTML = '';
+
+                if (!data.history || data.history.length === 0) {
+                    container.innerHTML = '<p style="color: #64748B; font-size: 0.9rem;">Bệnh nhân chưa có lịch sử khám.</p>';
+                    return;
+                }
+
+                data.history.forEach(h => {
+                    const dateStr = new Date(h.visit_date).toLocaleString('vi-VN');
+                    container.innerHTML += `
+                        <div class="history-item">
+                            <div style="font-weight: 600; font-size: 0.9rem;">Ngày: ${dateStr}</div>
+                            <div style="font-size: 0.85rem; color: #64748B;">Bác sĩ khám: ${h.doctor_username} (ID Phiếu: #${h.id})</div>
+                            <a href="patient-detail.html?id=${patientId}" target="_blank" style="font-size: 0.85rem; color: #3B82F6; display: inline-block; margin-top: 5px;">Mở chi tiết (Cần mật khẩu giải mã) &rarr;</a>
+                        </div>
+                    `;
+                });
+            } catch(e) {}
+        }
+
+        async function loadCurrentVitals(patientId) {
+            try {
+                const res = await authFetch(`/patients/${encodeURIComponent(patientId)}/records`);
+                const data = await res.json();
+                const container = document.getElementById('vitalsContainer');
+                
+                const activeRecord = data.records.find(r => r.status === 'triage' || r.status === 'testing');
+
+                if (activeRecord) {
+                    currentRecordId = activeRecord.id;
+                    const statusText = activeRecord.status === 'testing' 
+                        ? '<span style="color: #1E40AF; background: #DBEAFE; padding: 2px 6px; border-radius: 4px; font-size: 0.8rem;">Đang đợi KQ Xét nghiệm</span>' 
+                        : '<span style="color: #065F46; background: #D1FAE5; padding: 2px 6px; border-radius: 4px; font-size: 0.8rem;">Sẵn sàng khám</span>';
+
+                    container.innerHTML = `
+                        <div style="margin-bottom: 10px;"><b>ID Phiếu:</b> #${activeRecord.id} ${statusText}</div>
+                        <div class="vitals-grid">
+                            <div class="vital-card"><div>Huyết áp</div><div class="vital-value" style="color: #DC2626;">${activeRecord.blood_pressure || '--'}</div></div>
+                            <div class="vital-card"><div>Nhịp tim</div><div class="vital-value">${activeRecord.pulse || '--'} bpm</div></div>
+                            <div class="vital-card"><div>Nhiệt độ</div><div class="vital-value">${activeRecord.temperature || '--'} °C</div></div>
+                            <div class="vital-card"><div>SpO2</div><div class="vital-value" style="color: #3B82F6;">${activeRecord.spo2 || '--'} %</div></div>
+                            <div class="vital-card"><div>BMI</div><div class="vital-value">${activeRecord.bmi || '--'}</div></div>
+                        </div>
+                    `;
+                } else {
+                    container.innerHTML = `<div style="padding: 1rem; background: #FEF08A; color: #854D0E; border-radius: 8px; font-size: 0.9rem;">
+                        Điều dưỡng chưa nhập sinh hiệu mới cho bệnh nhân này, hoặc bệnh nhân đã khám xong. Không thể chỉ định thêm.
+                    </div>`;
+                    currentRecordId = null;
+                }
+            } catch(e) {}
+        }
+
+        // ==========================================
+        // 4. LƯU CHỈ ĐỊNH / CHẨN ĐOÁN
+        // ==========================================
+        async function submitLabOrder() {
+            if (!currentRecordId) { alert("Không tìm thấy phiếu khám đang hoạt động để gửi y lệnh!"); return; }
+            
+            const payload = {
+                lab_tests: document.getElementById('labTests').value,
+                notes: document.getElementById('labNotes').value
+            };
+            if (!payload.lab_tests) { alert("Vui lòng nhập nội dung chỉ định!"); return; }
+
+            try {
+                const res = await authFetch(`/records/${currentRecordId}/lab-orders`, {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+                if (res.ok) {
+                    alert("✅ Đã gửi y lệnh Cận lâm sàng thành công!");
+                    loadCurrentVitals(document.getElementById('currentPatientId').innerText);
+                } else { alert("Lỗi gửi y lệnh!"); }
+            } catch (e) { alert("Lỗi kết nối máy chủ"); }
+        }
+
+        async function submitDiagnosis() {
+            if (!currentRecordId) { alert("Không tìm thấy phiếu khám đang hoạt động!"); return; }
+            
+            const payload = {
+                chief_complaint: document.getElementById('diagComplaint').value,
+                icd_10: document.getElementById('diagIcd').value,
+                anamnesis: document.getElementById('diagAnamnesis').value,
+                physical_exam: document.getElementById('diagExam').value,
+                diagnostics: document.getElementById('diagLabResult').value,
+                prescription: document.getElementById('diagPrescription').value
+            };
+
+            if (!payload.chief_complaint || !payload.prescription) { alert("Vui lòng nhập Lý do khám và Đơn thuốc!"); return; }
+
+            try {
+                const res = await authFetch(`/records/${currentRecordId}/diagnose`, {
+                    method: 'PUT',
+                    body: JSON.stringify(payload)
+                });
+                if (res.ok) {
+                    alert("✅ Đã lưu Y án và Mã hóa thành công (Zero Trust)!");
+                    exitClinic(); 
+                } else { alert("Lỗi khi lưu y án!"); }
+            } catch (e) { alert("Lỗi kết nối máy chủ"); }
+        }
+    </script>
+</body>
+</html>

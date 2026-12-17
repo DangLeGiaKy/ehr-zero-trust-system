@@ -1,0 +1,185 @@
+<!-- views/dashboard.html -->
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cổng thông tin | EHR System</title>
+    <link rel="stylesheet" href="public/css/style.css">
+    <style>
+        .role-view { display: none; }
+        .widget-card { background: white; padding: 1.5rem; border-radius: 12px; border: 1px solid var(--border-color); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
+        .widget-title { color: var(--text-muted); font-size: 0.9rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 0.5rem; }
+        .widget-value { font-size: 2rem; font-weight: bold; font-family: var(--font-serif); color: var(--primary-navy); }
+        .action-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+        .btn-dashboard { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 1rem; background: var(--primary-navy); color: white; border-radius: 8px; text-decoration: none; font-weight: 500; transition: transform 0.2s; }
+        .btn-dashboard:hover { transform: translateY(-3px); }
+        .badge-status { padding: 4px 10px; border-radius: 99px; font-size: 0.8rem; font-weight: bold; }
+        .st-pending { background: #FEF08A; color: #854D0E; }
+        .st-checked { background: #BBF7D0; color: #166534; }
+    </style>
+</head>
+<body>
+    <aside class="sidebar">
+        <h2 class="sidebar-title">EHR SYSTEM</h2>
+        
+        <ul class="nav-menu" id="dynamicSidebarMenu"></ul>
+        
+        <div style="margin-top: auto;">
+            <ul class="nav-menu">
+                <li class="nav-item"><a href="settings.html">Cài Đặt Cá Nhân</a></li>
+                <li class="nav-item">
+                    <a href="javascript:void(0)" onclick="logout()" style="color: #f83838; font-weight: bold;">Đăng xuất</a>
+                </li>
+            </ul>
+        </div>
+    </aside>
+
+    <main class="main-wrapper">
+        <div class="header" style="display: flex; justify-content: space-between; align-items: center;">
+            <div style="display: flex; align-items: center; gap: 1rem;">
+                <div id="globalAvatar" style="width: 45px; height: 45px; background: var(--primary-blue); color: white; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 1.2rem; font-weight: bold; overflow: hidden;"></div>
+                <div>
+                    <h2 style="font-weight: 600; margin: 0; font-size: 1.2rem;" id="welcomeUser">Xin chào, ...</h2>
+                    <span class="role-badge" id="roleBadge" style="margin-top: 5px;">Role</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 1. GIAO DIỆN CỦA BỆNH NHÂN (PATIENT PORTAL) -->
+        <div id="view-patient" class="role-view">
+            <h3 class="serif-text" style="margin-bottom: 1.5rem; color: #1E293B;">Cổng thông tin Y tế Cá nhân</h3>
+            
+            <div class="action-grid">
+                <a href="appointments.html" class="btn-dashboard" style="background: #3B82F6;">📅 Đặt Lịch Khám Mới</a>
+                <a href="#" id="btnMyRecord" class="btn-dashboard" style="background: #10B981;">🏥 Xem Hồ Sơ & Bệnh Án</a>
+            </div>
+
+            <div class="card" style="padding: 0; overflow: hidden;">
+                <div style="padding: 1.5rem; border-bottom: 1px solid var(--border-color); background: #F8FAFC;">
+                    <h3 class="serif-text" style="margin: 0;">Lịch khám của bạn</h3>
+                </div>
+                <table class="data-table" style="width: 100%; text-align: left;">
+                    <thead>
+                        <tr>
+                            <th>Ngày & Giờ hẹn</th>
+                            <th>Bác sĩ chỉ định</th>
+                            <th>Khoa khám</th>
+                            <th>Trạng thái</th>
+                        </tr>
+                    </thead>
+                    <tbody id="patientAppointmentsBody">
+                        <tr><td colspan="4" style="text-align: center; padding: 2rem;">Đang tải lịch hẹn...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 2. GIAO DIỆN CỦA BÁC SĨ -->
+        <div id="view-doctor" class="role-view">
+            <h3 class="serif-text" style="margin-bottom: 1.5rem;">Bảng điều khiển Lâm sàng</h3>
+            <div class="grid-2" style="margin-bottom: 2rem;">
+                <div class="widget-card">
+                    <div class="widget-title">Quyền truy cập (ABAC)</div>
+                    <div class="widget-value" id="docScope">Tất cả</div>
+                </div>
+                <div class="widget-card">
+                    <div class="widget-title">Trạng thái Hệ thống AI</div>
+                    <div class="widget-value" style="color: #10B981;">Đang Giám sát</div>
+                </div>
+            </div>
+            <a href="doctor-workspace.html" class="btn-dashboard" style="display: inline-block;">Tra cứu & Khám bệnh nhân &rarr;</a>
+        </div>
+
+        <!-- 3. GIAO DIỆN ĐIỀU DƯỠNG / Y TÁ -->
+        <div id="view-nurse" class="role-view">
+            <h3 class="serif-text" style="margin-bottom: 1.5rem;">Khu vực Điều phối & Y lệnh</h3>
+            <div class="grid-2">
+                <a href="appointments.html" class="widget-card" style="text-decoration: none; border-left: 4px solid #3B82F6; display: block;">
+                    <div class="widget-title">Quản lý Hàng chờ</div>
+                    <div class="widget-value" style="font-size: 1.2rem; margin-top: 10px;">Check-in & Đo Sinh Hiệu &rarr;</div>
+                </a>
+                <a href="patients.html" class="widget-card" style="text-decoration: none; border-left: 4px solid #10B981; display: block;">
+                    <div class="widget-title">Y lệnh & Đơn thuốc</div>
+                    <div class="widget-value" style="font-size: 1.2rem; margin-top: 10px;">Thực hiện Phát thuốc &rarr;</div>
+                </a>
+            </div>
+        </div>
+
+        <!-- 4. GIAO DIỆN LỄ TÂN -->
+        <div id="view-receptionist" class="role-view">
+            <h3 class="serif-text" style="margin-bottom: 1.5rem;">Bộ phận Đón tiếp </h3>
+            <div class="action-grid">
+                <a href="add-patient.html" class="btn-dashboard" style="background: #F59E0B;">📝 Tạo Hồ Sơ Bệnh Nhân Mới</a>
+                <a href="appointments.html" class="btn-dashboard" style="background: #3B82F6;">📅 Quản Lý Lịch Hẹn</a>
+            </div>
+        </div>
+    </main>
+
+    <script src="public/js/common.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const username = localStorage.getItem('username');
+            const role = localStorage.getItem('role');
+            if (!username || !localStorage.getItem('jwt_token')) { window.location.href = 'login.html'; return; }
+
+            document.getElementById('welcomeUser').innerText = `Xin chào, ${username}`;
+            document.getElementById('roleBadge').innerText = role.toUpperCase();
+            document.getElementById('globalAvatar').innerText = username.charAt(0).toUpperCase();
+
+            renderSidebar('dashboard');
+
+            let viewRole = role === 'orderly' ? 'nurse' : role;
+            const viewElement = document.getElementById(`view-${viewRole}`);
+            if (viewElement) viewElement.style.display = 'block';
+
+            if (role === 'doctor') {
+                const scopeRaw = localStorage.getItem('abac_scope') || '["ALL"]';
+                try {
+                    const scopes = JSON.parse(scopeRaw);
+                    document.getElementById('docScope').innerText = scopes.includes('ALL') ? 'Toàn viện (ALL)' : scopes.join(', ');
+                } catch (e) { document.getElementById('docScope').innerText = scopeRaw; }
+            }
+
+            // ========================================================
+            // LOGIC RIÊNG CHO BỆNH NHÂN: TẢI LỊCH HẸN
+            // ========================================================
+            if (role === 'patient') {
+                const abacScope = localStorage.getItem('abac_scope') || '[]';
+                try {
+                    const scopes = JSON.parse(abacScope);
+                    if (scopes.length > 0 && scopes[0] !== 'ALL') {
+                        const patientId = scopes[0];
+                        document.getElementById('btnMyRecord').href = `patient-detail.html?id=${patientId}`;
+                        
+                        try {
+                            const appRes = await authFetch('/appointments');
+                            const appData = await appRes.json();
+                            const appBody = document.getElementById('patientAppointmentsBody');
+                            appBody.innerHTML = '';
+
+                            if (appData.appointments && appData.appointments.length > 0) {
+                                appData.appointments.forEach(app => {
+                                    const statusBadge = getAppointmentStatusBadge(app.status);
+                                    appBody.innerHTML += `
+                                        <tr>
+                                            <td style="font-weight: 500;">${app.appointment_date} ${app.appointment_time}</td>
+                                            <td class="font-bold">BS. ${app.doctor_username}</td>
+                                            <td>${app.department}</td>
+                                            <td>${statusBadge}</td>
+                                        </tr>
+                                    `;
+                                });
+                            } else {
+                                appBody.innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 2rem;">Bạn chưa có lịch hẹn nào. Hãy đặt lịch khám mới!</td></tr>';
+                            }
+                        } catch (e) {
+                            document.getElementById('patientAppointmentsBody').innerHTML = '<tr><td colspan="4" style="text-align: center; color: red;">Lỗi kết nối máy chủ khi tải lịch hẹn.</td></tr>';
+                        }
+                    }
+                } catch(e) { console.error("Lỗi khi tải dữ liệu Dashboard Bệnh nhân"); }
+            }
+        });
+    </script>
+</body>
+</html>

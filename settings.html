@@ -1,0 +1,222 @@
+<!-- views/settings.html -->
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cài đặt | EHR System</title>
+    <link rel="stylesheet" href="public/css/style.css">
+    <style>
+        .setting-box { border: 1px solid var(--border-color); border-radius: 8px; padding: 1.5rem; margin-bottom: 1.5rem; }
+        .two-fa-card { background: #F8FAFC; border: 1px solid #E2E8F0; padding: 1.25rem; border-radius: 6px; margin-bottom: 1.5rem; }
+        .badge-secure { padding: 4px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: bold; margin-right: 8px; color: white; }
+    </style>
+</head>
+<body>
+    <aside class="sidebar">
+        <h2 class="sidebar-title">EHR SYSTEM</h2>
+        <ul class="nav-menu" id="dynamicSidebarMenu"></ul>
+        <div style="margin-top: auto;">
+            <ul class="nav-menu">
+                <li class="nav-item"><a href="settings.html" class="active">Cài Đặt Cá Nhân</a></li>
+                <li class="nav-item"><a href="javascript:void(0)" onclick="logout()" style="color: #f83838; font-weight: bold;">Đăng xuất</a></li>
+            </ul>
+        </div>
+    </aside>
+
+    <main class="main-wrapper">
+        <h2 class="serif-text" style="margin-bottom: 2rem;">Cài đặt hệ thống</h2>
+
+        <div class="grid-2">
+            <!-- CỘT TRÁI: HỒ SƠ CÁ NHÂN -->
+            <div>
+                <h3 class="serif-text" style="margin-bottom: 1rem;">Hồ sơ cá nhân</h3>
+                <div class="setting-box card">
+                    <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem;">
+                        <div id="userAvatar" style="width: 60px; height: 60px; background: var(--primary-navy); color: white; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 1.5rem; font-weight: bold; overflow: hidden;">
+                            Đang tải...
+                        </div>
+                        <div>
+                            <p class="font-bold" id="profileName">Đang tải...</p>
+                            <p style="color: var(--text-muted); font-size: 0.9rem;" id="profileRole">Đang tải...</p>
+                        </div>
+                    </div>
+                    
+                    <div style="border-top: 1px solid var(--border-color); padding-top: 1rem;">
+                        <input type="file" id="avatarFile" accept="image/png, image/jpeg, image/jpg" style="width: 100%; padding: 0.5rem; margin-bottom: 0.5rem; border: 1px solid var(--border-color); border-radius: 4px; box-sizing: border-box;">
+                        <button class="btn-primary" style="width: 100%; background: #E2E8F0; color: #333;" onclick="uploadAvatarLocal()">Tải ảnh lên</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CỘT PHẢI: BẢO MẬT ZERO TRUST -->
+            <div>
+                <h3 class="serif-text" style="margin-bottom: 1rem;">Bảo mật Zero Trust</h3>
+                
+                <div class="setting-box card">
+                    <p class="font-bold" style="margin-bottom: 0.5rem;">Xác thực 2 yếu tố (2FA)</p>
+                    
+                    <div class="two-fa-card">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                            <div style="display: flex; align-items: center;">
+                                <span class="badge-secure" id="badge2FA">ĐANG TẢI...</span>
+                                <span style="font-size: 0.85rem; color: #475569; font-weight: 500;">Bảo mật đăng nhập bằng OTP</span>
+                            </div>
+                            
+                            <div id="btnToggle2FA" style="width: 44px; height: 24px; background: #94A3B8; border-radius: 9999px; position: relative; cursor: pointer; transition: background 0.3s;" onclick="toggle2FA()">
+                                <div id="knob2FA" style="width: 20px; height: 20px; background: white; border-radius: 50%; position: absolute; top: 2px; left: 2px; transition: transform 0.3s ease;"></div>
+                            </div>
+                        </div>
+                        <p style="font-size: 0.85rem; color: #64748B; line-height: 1.4;">
+                            Khi bật, hệ thống sẽ yêu cầu nhập mã OTP 6 chữ số gửi về Email của bạn mỗi khi đăng nhập.
+                        </p>
+                    </div>
+                    
+                    <div style="border-top: 1px solid var(--border-color); padding-top: 1.5rem;">
+                        <p class="font-bold" style="margin-bottom: 0.5rem;">Đổi mật khẩu mã hóa (Bcrypt)</p>
+                        <input type="password" id="oldPass" style="width: 100%; padding: 0.5rem; margin-bottom: 0.5rem; border: 1px solid var(--border-color); border-radius: 4px; box-sizing: border-box;" placeholder="Mật khẩu hiện tại">
+                        <input type="password" id="newPass" style="width: 100%; padding: 0.5rem; margin-bottom: 1rem; border: 1px solid var(--border-color); border-radius: 4px; box-sizing: border-box;" placeholder="Mật khẩu mới (Tối thiểu 6 ký tự)">
+                        <button class="btn-primary" id="btnUpdatePass" style="width: 100%;">Cập nhật mật khẩu</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="public/js/common.js"></script>
+    <script>
+        let is2FAEnabled = 0;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const username = localStorage.getItem('username');
+            if (!username || !localStorage.getItem('jwt_token')) {
+                alert("Phiên làm việc hết hạn!");
+                window.location.href = 'login.html';
+                return;
+            }
+            renderSidebar('settings');
+            document.getElementById('profileName').innerText = username;
+            loadProfileData(username);
+        });
+
+        async function loadProfileData(username) {
+            try {
+                const response = await authFetch(`/users/profile/${encodeURIComponent(username)}`);
+                if (response.ok) {
+                    const data = await response.json();
+                    document.getElementById('profileRole').innerText = `Vai trò: ${data.user.role.toUpperCase()}`;
+                    
+                    is2FAEnabled = (data.user.is_2fa_enabled === true || data.user.is_2fa_enabled === 1) ? 1 : 0;
+                    update2FAUI();
+
+                    const avatarBox = document.getElementById('userAvatar');
+                    const avatarVal = data.user.avatar_url;
+
+                    if (avatarVal && (avatarVal.startsWith('http') || avatarVal.startsWith('data:image'))) {
+                        avatarBox.innerHTML = `<img src="${avatarVal}" style="width: 100%; height: 100%; object-fit: cover;">`;
+                        avatarBox.style.background = 'transparent';
+                    } else if (avatarVal) {
+                        avatarBox.innerHTML = avatarVal.substring(0, 2).toUpperCase();
+                        avatarBox.style.background = 'var(--primary-navy)';
+                    } else {
+                        avatarBox.innerHTML = username.charAt(0).toUpperCase();
+                        avatarBox.style.background = 'var(--primary-navy)';
+                    }
+                }
+            } catch (error) { console.error("Lỗi tải thông tin:", error); }
+        }
+
+        function update2FAUI() {
+            const badge = document.getElementById('badge2FA');
+            const bg = document.getElementById('btnToggle2FA');
+            const knob = document.getElementById('knob2FA');
+
+            if (is2FAEnabled === 1) {
+                badge.innerText = "✔ ĐÃ BẬT";
+                badge.style.background = "#10B981";
+                bg.style.background = "#10B981";
+                knob.style.transform = "translateX(20px)";
+            } else {
+                badge.innerText = "✖ ĐÃ TẮT";
+                badge.style.background = "#94A3B8";
+                bg.style.background = "#94A3B8";
+                knob.style.transform = "translateX(0)";
+            }
+        }
+
+        async function toggle2FA() {
+            const username = localStorage.getItem('username');
+            const newState = is2FAEnabled === 1 ? 0 : 1; 
+
+            try {
+                const response = await authFetch('/users/2fa-toggle', {
+                    method: 'PUT',
+                    body: JSON.stringify({ username: username, is_enabled: newState })
+                });
+
+                if (response.ok) {
+                    is2FAEnabled = newState; 
+                    update2FAUI(); 
+                } else {
+                    alert("Lỗi khi thay đổi cài đặt!");
+                }
+            } catch (error) { alert("Lỗi kết nối máy chủ!"); }
+        }
+
+        async function uploadAvatarLocal() {
+            const fileInput = document.getElementById('avatarFile');
+            const file = fileInput.files[0];
+            
+            if (!file) return;
+
+            if (file.size > 2 * 1024 * 1024) {
+                alert("Kích thước ảnh quá lớn! Vui lòng chọn ảnh dưới 2MB.");
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = async function(event) {
+                const base64String = event.target.result;
+                const username = localStorage.getItem('username');
+
+                try {
+                    const response = await authFetch('/users/avatar', {
+                        method: 'PUT',
+                        body: JSON.stringify({ username: username, avatar_url: base64String })
+                    });
+
+                    if (response.ok) {
+                        alert("Đổi ảnh đại diện thành công!");
+                        fileInput.value = ''; 
+                        loadProfileData(username); 
+                    }
+                } catch (error) { alert("Lỗi kết nối đến Backend!"); }
+            };
+            reader.readAsDataURL(file);
+        }
+
+        document.getElementById('btnUpdatePass').addEventListener('click', async () => {
+            const username = localStorage.getItem('username');
+            const old_password = document.getElementById('oldPass').value;
+            const new_password = document.getElementById('newPass').value;
+
+            if (!old_password || !new_password) return;
+            if (new_password.length < 6) { alert("Mật khẩu mới phải có ít nhất 6 ký tự!"); return; }
+
+            try {
+                const response = await authFetch('/users/password', {
+                    method: 'PUT',
+                    body: JSON.stringify({ username, old_password, new_password })
+                });
+
+                const result = await response.json();
+                if (response.ok) {
+                    alert(result.message);
+                    document.getElementById('oldPass').value = '';
+                    document.getElementById('newPass').value = '';
+                } else { alert("Lỗi: " + result.detail); }
+            } catch (error) { alert("Lỗi kết nối máy chủ!"); }
+        });
+    </script>
+</body>
+</html>

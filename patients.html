@@ -1,0 +1,229 @@
+<!-- views/patients.html -->
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Danh sách Bệnh nhân | EHR System</title>
+    <link rel="stylesheet" href="public/css/style.css">
+</head>
+<body>
+    <aside class="sidebar">
+        <h2 class="sidebar-title">EHR SYSTEM</h2>
+        
+        <ul class="nav-menu" id="dynamicSidebarMenu"></ul>
+        
+        <div style="margin-top: auto;">
+            <ul class="nav-menu">
+                <li class="nav-item"><a href="settings.html">Cài Đặt Cá Nhân</a></li>
+                <li class="nav-item">
+                    <a href="javascript:void(0)" onclick="logout()" style="color: #f83838; font-weight: bold;">Đăng xuất</a>
+                </li>
+            </ul>
+        </div>
+    </aside>
+
+    <main class="main-wrapper">
+        <div class="header" style="display: flex; align-items: center; justify-content: space-between;">
+            <div style="display: flex; align-items: center; gap: 1rem;">
+                <div id="globalAvatar" style="width: 40px; height: 40px; background: var(--primary-navy); color: white; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 1.2rem; font-weight: bold; overflow: hidden; flex-shrink: 0;"></div>
+                <h2 style="font-weight: 500; margin: 0;" id="welcomeUser">Xin chào, đang tải...</h2>
+            </div>
+            <div>
+                <span class="role-badge" id="roleBadge">Role</span>
+            </div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; margin-bottom: 1.5rem;">
+            <input type="text" id="searchInput" placeholder="Tìm mã số, tên bệnh nhân..." style="padding: 0.75rem; width: 300px; border: 1px solid var(--border-color); border-radius: 99px; outline: none; background: #F1F5F9;">
+            <button class="btn-primary" id="btnAddPatient" onclick="window.location.href='add-patient.html'">+ Tạo Hồ sơ Mới</button>
+        </div>
+
+        <div class="card" style="padding: 0; overflow: hidden;">
+            <div style="padding: 1rem 1.5rem; background: #F8FAFC; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
+                <h3 class="serif-text" style="margin: 0;" id="tableTitle">Danh sách Bệnh nhân</h3>
+                <span id="checkedInCountBadge" style="background: #DBEAFE; color: #1E40AF; padding: 4px 12px; border-radius: 99px; font-weight: bold; font-size: 0.85rem;">Đang quét...</span>
+            </div>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Mã Hồ sơ</th>
+                        <th>Họ tên</th>
+                        <th>Ngày sinh</th>
+                        <th>Khoa</th>
+                        <th>Trạng thái ABAC</th>
+                        <th>Hành động</th>
+                    </tr>
+                </thead>
+                <tbody id="patientsTableBody">
+                    <tr><td colspan="6" style="text-align: center; padding: 2rem;">Đang tải dữ liệu...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <script src="public/js/common.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const role = localStorage.getItem('role');
+            const username = localStorage.getItem('username');
+            if (!username || !localStorage.getItem('jwt_token')) { window.location.href = 'login.html'; return; }
+
+            if (role === 'patient') {
+                alert("⛔ BẢO MẬT ZERO TRUST: Bạn không có quyền truy cập vào danh sách hồ sơ tổng!");
+                window.location.href = 'dashboard.html';
+                return;
+            }
+            if (role === 'doctor') {
+                window.location.href = 'doctor-workspace.html';
+                return;
+            }
+
+            document.getElementById('welcomeUser').innerText = `Xin chào, ${username}`;
+            document.getElementById('roleBadge').innerText = role.toUpperCase();
+            document.getElementById('globalAvatar').innerText = username.charAt(0).toUpperCase();
+
+            renderSidebar('patients');
+
+            const btnAdd = document.getElementById('btnAddPatient');
+            if (role === 'admin' || role === 'receptionist') {
+                btnAdd.style.display = 'inline-block';
+            } else {
+                btnAdd.style.display = 'none';
+            }
+
+            let allowedIds = ["ALL"]; 
+            try {
+                const rawScope = localStorage.getItem('abac_scope');
+                if (rawScope && rawScope !== 'null' && rawScope !== 'undefined') {
+                    const parsed = JSON.parse(rawScope);
+                    if (Array.isArray(parsed)) allowedIds = parsed;
+                }
+            } catch(e) {}
+
+            try {
+                const [pRes, aRes] = await Promise.all([
+                    authFetch('/patients'),
+                    authFetch('/appointments')
+                ]);
+                
+                const data = await pRes.json();
+                const appData = await aRes.json();
+
+                const checkedInSet = new Set();
+                
+                let targetStatuses = [];
+                let titleText = '';
+                
+                if (role === 'orderly') {
+                    targetStatuses = ['checked_in']; 
+                    titleText = 'Danh sách chờ Đo sinh hiệu (Mới Check-in)';
+                } else if (role === 'nurse') {
+                    targetStatuses = ['completed']; 
+                    titleText = 'Danh sách chờ Phát thuốc (Đã có Y lệnh)';
+                } else {
+                    targetStatuses = ['checked_in', 'triage', 'testing', 'completed'];
+                    titleText = 'Danh sách Hồ sơ Bệnh nhân Toàn viện';
+                }
+
+                if (appData.appointments && Array.isArray(appData.appointments)) {
+                    appData.appointments.forEach(app => {
+                        if (targetStatuses.includes(app.status) && app.patient_username) {
+                            const cleanUser = app.patient_username.toLowerCase().trim();
+                            checkedInSet.add(cleanUser);
+                            checkedInSet.add(cleanUser.replace(/[^a-z0-9]/g, ''));
+                        }
+                    });
+                }
+
+                const tbody = document.getElementById('patientsTableBody');
+                tbody.innerHTML = ''; 
+
+                if (!data.patients || data.patients.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 2rem;">Chưa có bệnh nhân nào trong hệ thống.</td></tr>';
+                    document.getElementById('checkedInCountBadge').innerText = '0 bệnh nhân';
+                    return;
+                }
+
+                const shouldFilterByCheckIn = (role !== 'receptionist' && role !== 'admin');
+                let visibleCount = 0;
+
+                data.patients.forEach(patient => {
+                    const pIdRaw = patient.id ? patient.id.toString() : '';
+                    const pIdLower = pIdRaw.toLowerCase().trim();
+                    const pIdClean = pIdLower.replace(/[^a-z0-9]/g, '');
+                    
+                    let isCheckedIn = checkedInSet.has(pIdLower) || checkedInSet.has(pIdClean);
+                    
+                    if (!isCheckedIn) {
+                        const numOnly = pIdRaw.replace(/\D/g, '');
+                        if (numOnly) {
+                            const numInt = parseInt(numOnly, 10);
+                            isCheckedIn = checkedInSet.has(`patient_${numInt}`) || 
+                                          checkedInSet.has(`patient_0${numInt}`) ||
+                                          checkedInSet.has(`ehr-bn0${numInt}`) ||
+                                          checkedInSet.has(`ehr-bn${numInt}`);
+                        }
+                    }
+
+                    if (shouldFilterByCheckIn && !isCheckedIn) {
+                        return;
+                    }
+
+                    visibleCount++;
+
+                    const isAllowed = allowedIds.includes("ALL") || allowedIds.includes(patient.id);
+                    
+                    const statusHtml = isAllowed 
+                        ? `<span class="status-dot dot-green"></span> Được phép truy cập`
+                        : `<span class="status-dot dot-red"></span> Bị từ chối`;
+                    
+                    let actionLabel = 'Chi tiết';
+                    if (role === 'orderly') actionLabel = 'Đo Sinh Hiệu &rarr;';
+                    if (role === 'nurse') actionLabel = 'Phát Thuốc &rarr;';
+                    
+                    const actionHtml = isAllowed
+                        ? `<a href="patient-detail.html?id=${patient.id}" style="color: #3B82F6; text-decoration: none; font-weight:bold;">${actionLabel}</a>`
+                        : `<span style="color: #94A3B8; cursor: not-allowed;" title="Bạn không có quyền ABAC">Khóa 🔒</span>`;
+
+                    const row = `
+                        <tr>
+                            <td class="font-bold">${patient.id}</td>
+                            <td>${patient.full_name}</td>
+                            <td>${patient.date_of_birth}</td>
+                            <td>${patient.department}</td>
+                            <td>${statusHtml}</td>
+                            <td>${actionHtml}</td>
+                        </tr>
+                    `;
+                    tbody.innerHTML += row;
+                });
+
+                if (shouldFilterByCheckIn) {
+                    document.getElementById('tableTitle').innerText = titleText;
+                    document.getElementById('checkedInCountBadge').innerText = `${visibleCount} bệnh nhân`;
+                } else {
+                    document.getElementById('tableTitle').innerText = 'Danh sách Hồ sơ Bệnh nhân Toàn viện';
+                    document.getElementById('checkedInCountBadge').innerText = `${visibleCount} hồ sơ tổng`;
+                }
+
+                if (visibleCount === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 2rem; color: #64748B;">Hiện tại chưa có bệnh nhân nào trong danh sách chờ của bạn.</td></tr>';
+                }
+
+            } catch (error) { 
+                console.error("Lỗi API:", error);
+                document.getElementById('patientsTableBody').innerHTML = '<tr><td colspan="6" style="text-align: center; color: red;">Lỗi kết nối máy chủ!</td></tr>';
+            }
+        });
+
+        document.getElementById('searchInput').addEventListener('input', function(e) {
+            const searchTerm = e.target.value.toLowerCase().trim();
+            const tableRows = document.querySelectorAll('.data-table tbody tr');
+            tableRows.forEach(row => {
+                const rowText = row.textContent.toLowerCase();
+                row.style.display = rowText.includes(searchTerm) ? '' : 'none';
+            });
+        });
+    </script>
+</body>
+</html>

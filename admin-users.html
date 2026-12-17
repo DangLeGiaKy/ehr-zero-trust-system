@@ -1,0 +1,431 @@
+<!-- views/admin-users.html -->
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản lý Tài khoản | AI Admin</title>
+    <link rel="stylesheet" href="public/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .search-bar-container { display: flex; justify-content: space-between; align-items: center; padding: 1.5rem; border-bottom: 1px solid var(--border-color); background-color: #F8FAFC; }
+        .search-input { padding: 0.6rem 1rem; border: 1px solid var(--border-color); border-radius: 99px; width: 300px; outline: none; transition: border-color 0.3s; }
+        .search-input:focus { border-color: var(--primary-blue); }
+        .role-header-row td { background-color: #E2E8F0; font-weight: bold; color: var(--primary-navy); padding: 0.75rem 1.5rem !important; text-transform: uppercase; font-size: 0.85rem; letter-spacing: 1px; }
+        
+        .filter-tags-container { padding: 1rem 1.5rem; border-bottom: 1px solid var(--border-color); background: #fff; display: flex; gap: 0.5rem; flex-wrap: wrap; }
+        .tag-btn { background: #F1F5F9; border: 1px solid #CBD5E1; color: #475569; padding: 0.4rem 1rem; border-radius: 99px; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+        .tag-btn:hover { background: #E2E8F0; }
+        .tag-btn.active { background: var(--primary-blue); color: white; border-color: var(--primary-blue); box-shadow: 0 2px 4px rgba(37,99,235,0.2); }
+    </style>
+</head>
+<body>
+    <aside class="sidebar admin-sidebar">
+        <h2 class="sidebar-title" style="color: #38BDF8;">AI SECURITY</h2>
+        <ul class="nav-menu">
+            <li class="nav-item"><a href="ai-dashboard.html">Giám sát AI (Dashboard)</a></li>
+            <li class="nav-item"><a href="admin-users.html" class="active">Quản lý Tài khoản & Phân quyền</a></li>
+        </ul>
+    </aside>
+
+    <main class="main-wrapper">
+        <div class="header">
+            <h2 class="serif-text">Quản lý Tài khoản Y tế </h2>
+            <div style="margin-top: auto;">
+                <ul class="nav-menu">
+                    <li class="nav-item">
+                        <a href="javascript:void(0)" onclick="logout()" style="color: #f83838; font-weight: bold;">Đăng xuất</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+        
+        <div class="grid-2">
+            <div class="card" style="display: flex; flex-direction: column; align-items: center;">
+                <h3 class="serif-text" style="margin-bottom: 1rem;">Tỷ lệ Trạng thái Tài khoản</h3>
+                <div style="width: 250px; height: 250px;">
+                    <canvas id="accessChart"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3 id="formTitle" class="serif-text" style="margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem;">Cấp phát Tài khoản mới</h3>
+                <div class="grid-2" style="margin-bottom: 1rem;">
+                    <div class="input-group">
+                        <label>Tên đăng nhập (Username)</label>
+                        <input type="text" id="newUsername" class="form-input" style="width: 100%; padding: 0.5rem;" placeholder="Nhập username...">
+                    </div>
+                    <div class="input-group">
+                        <label>Mật khẩu khởi tạo</label>
+                        <input type="password" id="newPassword" class="form-input" style="width: 100%; padding: 0.5rem;" placeholder="Nhập mật khẩu...">
+                    </div>
+                    <div class="input-group" style="margin-bottom: 1rem;">
+                        <label>Email liên kết (Dùng để nhận OTP)</label>
+                        <input type="email" id="newEmail" class="form-input" style="width: 100%; padding: 0.5rem;" placeholder="Nhập địa chỉ email thật...">
+                    </div>
+                </div>
+
+                <div class="grid-2" style="margin-bottom: 1rem;">
+                    <div>
+                        <label style="display:block; margin-bottom:0.5rem; font-size:0.9rem;">Vai trò (RBAC)</label>
+                        <select id="newRole" class="form-input" style="width: 100%; padding: 0.5rem;">
+                            <option value="admin">Quản trị viên (Admin)</option>
+                            <option value="doctor">Bác sĩ (Doctor)</option>
+                            <option value="nurse">Y tá (Nurse)</option>
+                            <option value="receptionist">Lễ tân (Receptionist)</option>
+                            <option value="orderly">Điều dưỡng (Orderly)</option>
+                            <option value="patient">Bệnh nhân (Patient)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display:block; margin-bottom:0.5rem; font-size:0.9rem;">Phạm vi (ABAC)</label>
+                        <select id="newScope" class="form-input" multiple style="width: 100%; padding: 0.5rem; height: 120px;">
+                            <option value="ALL" selected>Tất cả hồ sơ (ALL)</option>
+                        </select>
+                        <small style="color: #64748B;">* Giữ phím Ctrl/Cmd để chọn nhiều hồ sơ.</small>
+                    </div>
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <button id="btnCreateUser" class="btn-primary" style="flex: 1;">Tạo tài khoản hệ thống</button>
+                    <button id="btnCancelEdit" class="btn-primary" style="background: #94A3B8; display: none;" onclick="cancelEdit()">Hủy</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="card" style="padding: 0; overflow: hidden;">
+            <div class="search-bar-container">
+                <h3 class="serif-text" style="margin: 0;">Danh sách Tài khoản Hệ thống</h3>
+                <input type="text" id="searchInput" class="search-input" placeholder="Tìm kiếm tài khoản, email..." oninput="filterTable()">
+            </div>
+            
+            <div class="filter-tags-container" id="roleTagsContainer">
+                <button class="tag-btn active" data-role="all" onclick="filterByRoleTag('all', this)">Tất cả</button>
+                <button class="tag-btn" data-role="admin" onclick="filterByRoleTag('admin', this)">Quản trị viên</button>
+                <button class="tag-btn" data-role="doctor" onclick="filterByRoleTag('doctor', this)">Bác sĩ</button>
+                <button class="tag-btn" data-role="orderly" onclick="filterByRoleTag('orderly', this)">Điều dưỡng</button>
+                <button class="tag-btn" data-role="nurse" onclick="filterByRoleTag('nurse', this)">Y tá</button>
+                <button class="tag-btn" data-role="receptionist" onclick="filterByRoleTag('receptionist', this)">Lễ tân</button>
+                <button class="tag-btn" data-role="patient" onclick="filterByRoleTag('patient', this)">Bệnh nhân</button>
+            </div>
+            
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Username</th>
+                        <th>Vai trò (Role)</th>
+                        <th>Email liên kết</th>
+                        <th>Bảo mật 2FA</th>
+                        <th>Trạng thái</th>
+                        <th>Hành động</th>
+                    </tr>
+                </thead>
+                <tbody id="usersTableBody">
+                    <tr><td colspan="7" style="text-align:center;">Đang tải dữ liệu...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <script src="public/js/common.js"></script>
+    <script>
+        if (!localStorage.getItem('jwt_token') || localStorage.getItem('role') !== 'admin') {
+            alert("Truy cập bị từ chối!");
+            window.location.href = 'login.html';
+        }
+
+        let accessChart = null; 
+        let allUsersList = [];
+        let editingUserId = null;
+        let currentRoleFilter = 'all';
+
+        const roleOrder = {
+            'admin': 1, 'doctor': 2, 'orderly': 3, 'nurse': 4, 'receptionist': 5, 'patient': 6
+        };
+
+        async function loadUsers() {
+            try {
+                const response = await authFetch('/admin/users');
+                const data = await response.json();
+                
+                let activeCount = 0;
+                let blockedCount = 0;
+                data.users.forEach(u => {
+                    if (u.status === 'blocked') blockedCount++;
+                    else activeCount++;
+                });
+                updateChart(activeCount, blockedCount);
+
+                allUsersList = data.users.sort((a, b) => {
+                    const roleA = roleOrder[a.role] || 99;
+                    const roleB = roleOrder[b.role] || 99;
+                    if (roleA !== roleB) return roleA - roleB;
+                    return b.id - a.id;
+                });
+                
+                renderTable(allUsersList);
+            } catch (error) { console.error("Lỗi khi tải danh sách user:", error); }
+        }
+
+        function renderTable(usersArray) {
+            const tbody = document.getElementById('usersTableBody');
+            tbody.innerHTML = ''; 
+
+            if (usersArray.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding: 2rem;">Không tìm thấy tài khoản nào.</td></tr>';
+                return;
+            }
+
+            let currentRoleRendered = '';
+
+            usersArray.forEach(user => {
+                if (user.role !== currentRoleRendered) {
+                    currentRoleRendered = user.role;
+                    let roleDisplayName = currentRoleRendered;
+                    const roleNames = {
+                        'admin': 'Quản trị viên (Admin)', 'doctor': 'Bác sĩ Lâm sàng (Doctor)',
+                        'orderly': 'Điều dưỡng / Hộ lý (Orderly)', 'nurse': 'Y tá (Nurse)',
+                        'receptionist': 'Lễ tân (Receptionist)', 'patient': 'Bệnh nhân (Patient)'
+                    };
+                    if (roleNames[currentRoleRendered]) roleDisplayName = roleNames[currentRoleRendered];
+
+                    tbody.innerHTML += `
+                        <tr class="role-header-row user-row" data-search="${currentRoleRendered}" data-role="${currentRoleRendered}">
+                            <td colspan="7">Phân hệ: ${roleDisplayName}</td>
+                        </tr>
+                    `;
+                }
+
+                const isBlocked = user.status === 'blocked';
+                const statusHtml = isBlocked 
+                    ? `<span class="status-dot dot-red"></span> Bị Khóa` 
+                    : `<span class="status-dot dot-green"></span> Hoạt động`;
+
+                const is2FA = Boolean(user.is_2fa_enabled) && user.is_2fa_enabled != 0;
+                const twoFaHtml = is2FA
+                    ? `<span style="color: #10B981; font-weight: bold; background: #D1FAE5; padding: 2px 8px; border-radius: 4px; font-size: 0.85rem;">✔ Đã Bật</span>`
+                    : `<span style="color: #64748B; font-weight: bold; background: #F1F5F9; padding: 2px 8px; border-radius: 4px; font-size: 0.85rem;">✖ Đã Tắt</span>`;
+
+                const toggleBtn = isBlocked 
+                    ? `<button onclick="toggleStatus(${user.id}, 'active')" style="color: #10B981; background: none; border: none; font-weight: bold; cursor: pointer; margin-right: 12px;">Mở Khóa</button>`
+                    : `<button onclick="toggleStatus(${user.id}, 'blocked')" style="color: #F59E0B; background: none; border: none; font-weight: bold; cursor: pointer; margin-right: 12px;">Khóa</button>`;
+
+                const toggle2FABtn = is2FA
+                    ? `<button onclick="toggleAdmin2FA('${user.username}', 0)" style="color: #64748B; background: none; border: none; font-weight: bold; cursor: pointer; margin-right: 12px;">Tắt 2FA</button>`
+                    : `<button onclick="toggleAdmin2FA('${user.username}', 1)" style="color: #10B981; background: none; border: none; font-weight: bold; cursor: pointer; margin-right: 12px;">Bật 2FA</button>`;
+
+                const actionHtml = `
+                    <button onclick="editUser(${user.id})" style="color: #3B82F6; background: none; border: none; font-weight: bold; cursor: pointer; margin-right: 12px;">Sửa</button>
+                    ${toggle2FABtn}
+                    ${toggleBtn}
+                    <button onclick="deleteUser(${user.id}, '${user.username}')" style="color: #EF4444; background: none; border: none; font-weight: bold; cursor: pointer;">Xóa</button>
+                `;
+
+                const emailDisplay = user.email ? user.email : '<span style="color:#94A3B8; font-style:italic;">Chưa liên kết</span>';
+                const searchString = `${user.username} ${user.email || ''}`.toLowerCase();
+
+                const row = `
+                    <tr class="user-row" data-search="${searchString}" data-role="${user.role}" style="${isBlocked ? 'background-color: #fef2f2;' : ''}">
+                        <td>${user.id}</td>
+                        <td class="font-bold">${user.username}</td>
+                        <td style="text-transform: uppercase;">${user.role}</td>
+                        <td>${emailDisplay}</td>
+                        <td>${twoFaHtml}</td>
+                        <td>${statusHtml}</td>
+                        <td>${actionHtml}</td>
+                    </tr>
+                `;
+                tbody.innerHTML += row;
+            });
+        }
+
+        function filterByRoleTag(selectedRole, btnElement) {
+            document.querySelectorAll('#roleTagsContainer .tag-btn').forEach(btn => btn.classList.remove('active'));
+            btnElement.classList.add('active');
+            currentRoleFilter = selectedRole;
+            filterTable();
+        }
+
+        function filterTable() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase().trim();
+            const rows = document.querySelectorAll('.user-row'); 
+            let visibleCount = 0;
+
+            rows.forEach(row => {
+                const rowSearchData = row.getAttribute('data-search') || "";
+                const rowRole = row.getAttribute('data-role');
+                const isHeaderRow = row.classList.contains('role-header-row');
+
+                const matchRole = (currentRoleFilter === 'all' || rowRole === currentRoleFilter);
+                let matchSearch = true;
+                if (searchTerm !== "") {
+                    matchSearch = rowSearchData.includes(searchTerm);
+                }
+
+                if (matchRole && matchSearch) {
+                    row.style.display = '';
+                    if (!isHeaderRow) visibleCount++;
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+            
+            const tbody = document.getElementById('usersTableBody');
+            const noDataRow = document.getElementById('noDataRow');
+            
+            if (visibleCount === 0 && rows.length > 0) {
+                if (!noDataRow) {
+                    tbody.innerHTML += '<tr id="noDataRow"><td colspan="7" style="text-align:center; padding: 2rem;">Không tìm thấy tài khoản phù hợp.</td></tr>';
+                } else {
+                    noDataRow.style.display = '';
+                }
+            } else if (noDataRow) {
+                noDataRow.style.display = 'none';
+            }
+        }
+
+        async function toggleAdmin2FA(username, newState) {
+            try {
+                const response = await authFetch('/users/2fa-toggle', {
+                    method: 'PUT',
+                    body: JSON.stringify({ username: username, is_enabled: newState })
+                });
+
+                if (response.ok) {
+                    await loadUsers(); 
+                } else { alert("Lỗi: Không thể đổi 2FA"); }
+            } catch (error) { alert("Lỗi kết nối máy chủ Backend!"); }
+        }
+
+        function updateChart(active, blocked) {
+            const ctx = document.getElementById('accessChart').getContext('2d');
+            if (accessChart) accessChart.destroy(); 
+            
+            accessChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Đang hoạt động', 'Bị khóa'],
+                    datasets: [{ data: [active, blocked], backgroundColor: ['#16A34A', '#F59E0B'], borderWidth: 0 }]
+                },
+                options: { cutout: '70%', responsive: true, plugins: { legend: { position: 'bottom' } } }
+            });
+        }
+
+        async function loadPatientListForScope() {
+            try {
+                const response = await authFetch('/patients');
+                const data = await response.json();
+                const scopeSelect = document.getElementById('newScope');
+                data.patients.forEach(p => {
+                    scopeSelect.innerHTML += `<option value="${p.id}">${p.id} - ${p.full_name}</option>`;
+                });
+            } catch (error) { console.error(error); }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadUsers();
+            loadPatientListForScope();
+        });
+
+        async function toggleStatus(id, newStatus) {
+            try {
+                const response = await authFetch(`/admin/users/${id}/status?status=${newStatus}`, { method: 'PUT' });
+                if (response.ok) {
+                    loadUsers(); 
+                }
+            } catch (error) { alert("Lỗi kết nối Backend!"); }
+        }
+
+        async function deleteUser(id, username) {
+            if (!confirm(`CẢNH BÁO: Xóa vĩnh viễn tài khoản [${username}]? Hành động này không thể hoàn tác!`)) return;
+            try {
+                const response = await authFetch(`/admin/users/${id}`, { method: 'DELETE' });
+                if (response.ok) {
+                    alert("Đã xóa tài khoản thành công!");
+                    loadUsers();
+                } else {
+                    alert("Lỗi: Không thể xóa tài khoản này!");
+                }
+            } catch (error) { alert("Lỗi kết nối Backend!"); }
+        }
+
+        function editUser(id) {
+            const user = allUsersList.find(u => u.id === id);
+            if (!user) return;
+            editingUserId = id; 
+            document.getElementById('formTitle').innerText = `Sửa tài khoản: ${user.username}`;
+            document.getElementById('btnCreateUser').innerText = "Lưu Cập Nhật";
+            document.getElementById('btnCancelEdit').style.display = "block";
+            
+            document.getElementById('newUsername').value = user.username;
+            document.getElementById('newUsername').disabled = true; 
+            document.getElementById('newPassword').placeholder = "Để trống nếu không đổi pass";
+            document.getElementById('newRole').value = user.role;
+            document.getElementById('newEmail').value = user.email || '';
+            
+            const scopeSelect = document.getElementById('newScope');
+            Array.from(scopeSelect.options).forEach(opt => opt.selected = false);
+            try {
+                const scopes = JSON.parse(user.abac_scope);
+                scopes.forEach(s => {
+                    const option = Array.from(scopeSelect.options).find(opt => opt.value === s);
+                    if (option) option.selected = true;
+                });
+            } catch(e) {}
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function cancelEdit() {
+            editingUserId = null;
+            document.getElementById('formTitle').innerText = "Cấp phát Tài khoản mới";
+            document.getElementById('btnCreateUser').innerText = "Tạo tài khoản hệ thống";
+            document.getElementById('btnCancelEdit').style.display = "none";
+            
+            document.getElementById('newUsername').value = '';
+            document.getElementById('newUsername').disabled = false;
+            document.getElementById('newPassword').placeholder = "Nhập mật khẩu...";
+            document.getElementById('newEmail').value = ''; 
+            document.getElementById('newScope').selectedIndex = 0; 
+        }
+
+        document.getElementById('btnCreateUser').addEventListener('click', async () => {
+            const username = document.getElementById('newUsername').value;
+            const password = document.getElementById('newPassword').value;
+            const role = document.getElementById('newRole').value;
+            const email = document.getElementById('newEmail').value; 
+            
+            const scopeSelect = document.getElementById('newScope');
+            const selectedOptions = Array.from(scopeSelect.selectedOptions).map(opt => opt.value);
+            
+            let abac_scope = '["ALL"]';
+            if (selectedOptions.length > 0 && !selectedOptions.includes("ALL")) {
+                abac_scope = JSON.stringify(selectedOptions); 
+            }
+
+            if (!editingUserId && (!username || !password || !email)) {
+                alert("Vui lòng nhập đầy đủ Username, Mật khẩu và Email!"); return;
+            }
+
+            const payload = { username, password, role, email, abac_scope };
+            const apiUrl = editingUserId ? `/admin/users/${editingUserId}` : '/admin/users';
+            const apiMethod = editingUserId ? 'PUT' : 'POST';
+
+            try {
+                const response = await authFetch(apiUrl, {
+                    method: apiMethod,
+                    body: JSON.stringify(payload)
+                });
+
+                if (response.ok) {
+                    alert(editingUserId ? "Cập nhật thành công!" : "Tạo mới thành công!");
+                    cancelEdit();
+                    loadUsers();
+                } else {
+                    const result = await response.json();
+                    alert("Lỗi: " + result.detail);
+                }
+            } catch (error) { alert("Lỗi kết nối Backend!"); }
+        });
+    </script>
+</body>
+</html>
