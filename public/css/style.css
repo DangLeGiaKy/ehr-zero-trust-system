@@ -1,0 +1,274 @@
+/* public/css/style.css */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Merriweather:wght@400;700;900&display=swap');
+
+:root {
+
+    /* Tông màu chủ đạo (Giữ nguyên cấu trúc nhưng tinh chỉnh sắc độ cho dịu mắt) */
+    --primary-navy: #0F172A; 
+    --primary-blue: #2563EB;
+    --primary-blue-hover: #1D4ED8;
+    
+    /* Màu nền và viền */
+    --bg-main: #F1F5F9; 
+    --card-bg: #FFFFFF;
+    --border-color: #E2E8F0;
+    
+    /* Màu chữ */
+    --text-main: #334155;
+    --text-muted: #64748B;
+    --text-light: #94A3B8;
+    
+    /* Màu trạng thái */
+    --status-green: #10B981;
+    --status-red: #EF4444;
+    --status-orange: #F59E0B;
+
+    /* Font chữ */
+    --font-sans: 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    --font-serif: 'Merriweather', 'Georgia', serif;
+    
+    /* Bóng đổ (Shadow) mượt mà */
+    --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+}
+
+/* =======================================
+   RESET & CƠ BẢN
+======================================= */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: var(--font-sans);
+    background-color: var(--bg-main);
+    color: var(--text-main);
+    display: flex;
+    min-height: 100vh;
+    line-height: 1.6;
+}
+
+.font-bold { font-weight: 600; }
+.serif-text { font-family: var(--font-serif); color: var(--primary-navy); }
+
+/* =======================================
+   BỐ CỤC (LAYOUT & SIDEBAR)
+======================================= */
+.sidebar {
+    width: 260px;
+    background-color: var(--primary-navy);
+    color: #fff;
+    padding: 2rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 4px 0 15px rgba(0,0,0,0.05);
+    z-index: 10;
+}
+
+.sidebar-title {
+    font-family: var(--font-serif);
+    font-size: 1.5rem;
+    letter-spacing: 1.5px;
+    margin-bottom: 2.5rem;
+    text-align: center;
+    color: #fff;
+}
+
+.nav-menu {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.nav-item a {
+    color: #cbd5e1;
+    text-decoration: none;
+    font-size: 0.95rem;
+    padding: 0.85rem 1rem;
+    border-radius: 8px;
+    display: block;
+    transition: all 0.2s ease;
+    font-weight: 500;
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    transform: translateX(4px); /* Hiệu ứng trượt nhẹ */
+}
+
+.nav-item a.active {
+    background-color: var(--primary-blue);
+    color: white;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+}
+
+.main-wrapper {
+    flex: 1;
+    padding: 2.5rem 3rem;
+    overflow-y: auto;
+}
+
+/* =======================================
+   HEADER & CARD (THẺ NỘI DUNG)
+======================================= */
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.card {
+    background: var(--card-bg);
+    border-radius: 12px;
+    padding: 1.5rem;
+    box-shadow: var(--shadow-md);
+    border: 1px solid rgba(226, 232, 240, 0.8);
+    transition: box-shadow 0.3s ease;
+}
+
+.card:hover {
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05);
+}
+
+.grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+}
+
+/* =======================================
+   NÚT BẤM (BUTTONS)
+======================================= */
+.btn-primary {
+    background-color: var(--primary-blue);
+    color: white;
+    border: none;
+    padding: 0.75rem 1.5rem;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.btn-primary:hover {
+    background-color: var(--primary-blue-hover);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+}
+
+.btn-primary:active {
+    transform: translateY(0);
+}
+
+/* =======================================
+   INPUT & FORM
+======================================= */
+.input-group label {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--text-muted);
+}
+
+.form-input, .login-input, .filter-input {
+    width: 100%;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    outline: none;
+    font-family: var(--font-sans);
+    font-size: 0.95rem;
+    color: var(--text-main);
+    background-color: #F8FAFC;
+    transition: all 0.2s ease;
+}
+
+.form-input:focus, .login-input:focus, .filter-input:focus {
+    border-color: var(--primary-blue);
+    background-color: #fff;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+/* Tùy chỉnh thanh cuộn cho Select Multiple */
+select[multiple]::-webkit-scrollbar {
+    width: 6px;
+}
+select[multiple]::-webkit-scrollbar-thumb {
+    background-color: var(--border-color);
+    border-radius: 4px;
+}
+
+/* =======================================
+   BẢNG DỮ LIỆU (TABLE)
+======================================= */
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+}
+
+.data-table th {
+    background-color: #F8FAFC;
+    color: var(--text-muted);
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 0.8rem;
+    letter-spacing: 0.5px;
+    padding: 1rem 1.5rem;
+    text-align: left;
+    border-bottom: 2px solid var(--border-color);
+}
+
+.data-table td {
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid var(--border-color);
+    vertical-align: middle;
+    transition: background-color 0.2s ease;
+}
+
+.data-table tbody tr:hover td {
+    background-color: #F1F5F9;
+}
+
+/* =======================================
+   BADGES & TRẠNG THÁI
+======================================= */
+.role-badge {
+    background-color: #E0E7FF;
+    color: #4338CA;
+    padding: 0.35rem 0.85rem;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+
+.status-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 6px;
+}
+.dot-green { background-color: var(--status-green); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1); }
+.dot-red { background-color: var(--status-red); box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1); }
+.dot-gray { background-color: var(--text-muted); }
+
+/* Animation làm mờ text cho Zero Trust */
+.blur-text {
+    filter: blur(5px);
+    user-select: none;
+    transition: filter 0.5s ease;
+}
