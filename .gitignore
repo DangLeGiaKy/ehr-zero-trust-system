@@ -1,0 +1,33 @@
+# Bien moi truong & khoa bi mat
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+credentials.json
+secrets.*
+
+# Du lieu sao luu benh an (nhay cam)
+cloud_backups/
+backend/cloud_backups/
+ehr_backup_*.json
+backup_v1/
+backend/backup_v1/
+
+# Python & moi truong ao
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# IDE, log & file he thong
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+*.tmp

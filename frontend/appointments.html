@@ -1,0 +1,257 @@
+<!-- views/appointments.html -->
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Lịch hẹn | EHR System</title>
+    <link rel="stylesheet" href="public/css/style.css">
+    <style>
+        .badge-status { padding: 4px 10px; border-radius: 99px; font-size: 0.8rem; font-weight: bold; }
+        .st-pending { background: #FEF08A; color: #854D0E; }
+        .st-checked { background: #BBF7D0; color: #166534; }
+    </style>
+</head>
+<body>
+    <aside class="sidebar">
+        <h2 class="sidebar-title">EHR SYSTEM</h2>
+        <ul class="nav-menu" id="dynamicSidebarMenu"></ul>
+        <div style="margin-top: auto;">
+            <ul class="nav-menu">
+                <li class="nav-item"><a href="settings.html">Cài Đặt Cá Nhân</a></li>
+                <li class="nav-item"><a href="javascript:void(0)" onclick="logout()" style="color: #f83838; font-weight: bold;">Đăng xuất</a></li>
+            </ul>
+        </div>
+    </aside>
+
+    <main class="main-wrapper">
+        <div class="header">
+            <h2 class="serif-text">Quản lý Lịch hẹn & Đặt lịch</h2>
+        </div>
+
+        <!-- 1. KHỐI FORM ĐẶT LỊCH -->
+        <div class="card" id="bookingCard" style="display: none; margin-bottom: 2rem;">
+            <h3 class="serif-text" style="margin-bottom: 1.5rem; color: #3B82F6;">Thêm lịch khám mới</h3>
+            
+            <div class="grid-2">
+                <div id="patientSelectContainer" style="display: none;">
+                    <label style="display:block; margin-bottom: 5px; font-weight: bold;">Tài khoản Bệnh nhân</label>
+                    <select id="bookPatientUsername" class="form-input" style="margin-bottom: 1rem; padding: 0.75rem; width: 100%;">
+                        <option value="">Đang tải danh sách...</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="display:block; margin-bottom: 5px; font-weight: bold;">Ngày khám</label>
+                    <input type="date" id="bookDate" class="form-input" style="margin-bottom: 1rem; padding: 0.75rem; width: 100%;">
+                </div>
+                <div>
+                    <label style="display:block; margin-bottom: 5px; font-weight: bold;">Giờ khám</label>
+                    <select id="bookTime" class="form-input" style="margin-bottom: 1rem; padding: 0.75rem; width: 100%;">
+                        <option value="07:00">07:00 Sáng</option>
+                        <option value="08:00">08:00 Sáng</option>
+                        <option value="09:00">09:00 Sáng</option>
+                        <option value="10:00">10:00 Sáng</option>
+                        <option value="11:00">11:00 Sáng</option>
+                        <option value="13:00">13:00 Chiều</option>
+                        <option value="14:00">14:00 Chiều</option>
+                        <option value="15:00">15:00 Chiều</option>
+                        <option value="16:00">16:00 Chiều</option>
+                        <option value="17:00">17:00 Chiều</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="display:block; margin-bottom: 5px; font-weight: bold;">Khoa khám</label>
+                    <select id="bookDept" class="form-input" style="margin-bottom: 1rem; padding: 0.75rem; width: 100%;">
+                        <option value="Khoa Nội tổng hợp">Khoa Nội tổng hợp</option>
+                        <option value="Khoa Tim mạch">Khoa Tim mạch</option>
+                        <option value="Khoa Tiêu hóa">Khoa Tiêu hóa</option>
+                        <option value="Khoa Hô hấp">Khoa Hô hấp</option>
+                        <option value="Khoa Nội tiết">Khoa Nội tiết</option>
+                        <option value="Khoa Thần kinh">Khoa Thần kinh</option>
+                        <option value="Khoa Cơ xương khớp">Khoa Cơ xương khớp</option>
+                        <option value="Khoa Thận - Tiết niệu">Khoa Thận - Tiết niệu</option>
+                        <option value="Khoa Nhi">Khoa Nhi</option>
+                        <option value="Khoa Xét nghiệm và Chẩn đoán hình ảnh">Khoa Xét nghiệm và Chẩn đoán hình ảnh</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="display:block; margin-bottom: 5px; font-weight: bold;">Chọn Bác sĩ</label>
+                    <select id="bookDoctor" class="form-input" style="margin-bottom: 1rem; padding: 0.75rem; width: 100%;">
+                        <option value="">Đang tải danh sách...</option>
+                    </select>
+                </div>
+            </div>
+            <button class="btn-primary" style="padding: 0.75rem 2rem; font-size: 1.05rem;" onclick="bookAppointment()">Xác nhận Đặt lịch</button>
+        </div>
+
+        <!-- 2. KHỐI DANH SÁCH LỊCH HẸN -->
+        <div class="card" id="listCard" style="display: none;">
+            <h3 style="margin-bottom: 1rem;">Danh sách bệnh nhân đăng ký khám</h3>
+            <table class="data-table" style="width: 100%; text-align: left;">
+                <thead>
+                    <tr><th>ID Lịch</th> <th>Tài khoản</th> <th>Ngày giờ</th> <th>Khoa</th> <th>Trạng thái</th> <th>Hành động</th></tr>
+                </thead>
+                <tbody id="appointmentTableBody"></tbody>
+            </table>
+        </div>
+    </main>
+
+    <script src="public/js/common.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const role = localStorage.getItem('role');
+            const username = localStorage.getItem('username');
+            if (!username || !localStorage.getItem('jwt_token')) {
+                window.location.href = 'login.html';
+                return;
+            }
+
+            renderSidebar('appointments');
+
+            if (role === 'patient') {
+                document.getElementById('bookingCard').style.display = 'block';
+                loadDoctors(username); 
+            } else if (role === 'receptionist' || role === 'admin') {
+                document.getElementById('bookingCard').style.display = 'block';
+                document.getElementById('listCard').style.display = 'block';
+                document.getElementById('patientSelectContainer').style.display = 'block';
+                
+                loadAppointments();
+                loadPatients();
+                
+                document.getElementById('bookPatientUsername').addEventListener('change', function(e) {
+                    const selectedPatient = e.target.value;
+                    if (selectedPatient) {
+                        loadDoctors(selectedPatient);
+                    } else {
+                        document.getElementById('bookDoctor').innerHTML = '<option value="">-- Vui lòng chọn Bệnh nhân trước --</option>';
+                    }
+                });
+                
+                document.getElementById('bookDoctor').innerHTML = '<option value="">-- Vui lòng chọn Bệnh nhân trước --</option>';
+            } else {
+                document.getElementById('listCard').style.display = 'block';
+                loadAppointments();
+            }
+        });
+
+        async function loadDoctors(patientId = null) {
+            try {
+                let url = '/doctors';
+                if (patientId) {
+                    url += `?patient_id=${encodeURIComponent(patientId)}`;
+                }
+                
+                const res = await authFetch(url);
+                if (res.ok) {
+                    const data = await res.json();
+                    const doctorSelect = document.getElementById('bookDoctor');
+                    doctorSelect.innerHTML = ''; 
+                    
+                    if (data.doctors.length === 0) {
+                        doctorSelect.innerHTML = '<option value="">Không có Bác sĩ nào được phân công phụ trách</option>';
+                    } else {
+                        data.doctors.forEach(doc => {
+                            doctorSelect.innerHTML += `<option value="${doc.username}">BS. ${doc.username}</option>`;
+                        });
+                    }
+                }
+            } catch(e) {
+                console.error(e);
+                document.getElementById('bookDoctor').innerHTML = '<option value="">Lỗi kết nối máy chủ</option>';
+            }
+        }
+
+        async function loadPatients() {
+            try {
+                const res = await authFetch('/patients');
+                if (res.ok) {
+                    const data = await res.json();
+                    const patientSelect = document.getElementById('bookPatientUsername');
+                    patientSelect.innerHTML = '<option value="">-- Chọn bệnh nhân --</option>'; 
+                    
+                    if (data.patients && data.patients.length > 0) {
+                        data.patients.forEach(pat => {
+                            const patUsername = pat.id.toLowerCase();
+                            patientSelect.innerHTML += `<option value="${patUsername}">${pat.id} - ${pat.full_name}</option>`;
+                        });
+                    }
+                }
+            } catch(e) {
+                console.error(e);
+                document.getElementById('bookPatientUsername').innerHTML = '<option value="">Lỗi tải danh sách</option>';
+            }
+        }
+
+        async function bookAppointment() {
+            const role = localStorage.getItem('role');
+            let targetUsername = localStorage.getItem('username');
+            
+            if (role === 'receptionist' || role === 'admin') {
+                targetUsername = document.getElementById('bookPatientUsername').value;
+                if (!targetUsername) {
+                    alert("Vui lòng chọn bệnh nhân cần đặt lịch!");
+                    return;
+                }
+            }
+
+            const payload = {
+                doctor_username: document.getElementById('bookDoctor').value,
+                department: document.getElementById('bookDept').value,
+                appointment_date: document.getElementById('bookDate').value,
+                appointment_time: document.getElementById('bookTime').value,
+                patient_username: (role === 'receptionist' || role === 'admin') ? targetUsername : null,
+                is_walk_in: 0
+            };
+            
+            if (!payload.appointment_date) { alert("Vui lòng chọn ngày khám!"); return; }
+            if (!payload.doctor_username) { alert("Vui lòng chọn Bác sĩ!"); return; }
+            
+            try {
+                const res = await authFetch('/appointments', {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+                
+                if (res.ok) {
+                    alert("Đặt lịch thành công! Hệ thống đã ghi nhận.");
+                    if (role === 'receptionist' || role === 'admin') {
+                        loadAppointments();
+                        document.getElementById('bookPatientUsername').value = '';
+                    }
+                } else {
+                    const errData = await res.json();
+                    alert(`Lỗi: Đặt lịch thất bại. ${errData.detail || ''}`);
+                }
+            } catch(e) { alert("Lỗi kết nối Backend!"); }
+        }
+
+        async function loadAppointments() {
+            const role = localStorage.getItem('role');
+            try {
+                const res = await authFetch('/appointments');
+                const data = await res.json();
+                const tbody = document.getElementById('appointmentTableBody');
+                tbody.innerHTML = '';
+                
+                data.appointments.forEach(app => {
+                    const statusBadge = getAppointmentStatusBadge(app.status);
+                    
+                    let actionHtml = '-';
+                    if (role === 'orderly' && app.status === 'pending') {
+                        actionHtml = `<button onclick="checkIn(${app.id})" style="padding: 4px 8px; background: #3B82F6; color: white; border: none; border-radius: 4px; cursor: pointer;">Check-in</button>`;
+                    }
+                    
+                    tbody.innerHTML += `<tr><td>#${app.id}</td> <td class="font-bold">${app.patient_username}</td> <td>${app.appointment_date} ${app.appointment_time}</td> <td>${app.department}</td> <td>${statusBadge}</td> <td>${actionHtml}</td></tr>`;
+                });
+            } catch(e) {}
+        }
+
+        async function checkIn(appId) {
+            try {
+                const res = await authFetch(`/appointments/${appId}/check-in`, { method: 'PUT' });
+                if (res.ok) { alert("Check-in thành công!"); loadAppointments(); }
+            } catch(e) {}
+        }
+    </script>
+</body>
+</html>

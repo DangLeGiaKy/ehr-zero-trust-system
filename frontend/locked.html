@@ -1,0 +1,40 @@
+<!-- views/locked.html -->
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tài khoản bị cách ly | EHR System</title>
+    <link rel="stylesheet" href="public/css/style.css">
+    <style>
+        body { background-color: #0F172A; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; font-family: var(--font-sans); }
+        .lock-container { background: white; padding: 3rem; border-radius: 12px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); text-align: center; max-width: 500px; width: 90%; border-top: 6px solid #DC2626; }
+        .icon-danger { font-size: 4rem; color: #DC2626; margin-bottom: 1rem; animation: pulse 2s infinite; }
+        .title { font-family: var(--font-serif); font-size: 1.8rem; color: #1E293B; margin-bottom: 1rem; font-weight: bold; }
+        .desc { color: #64748B; font-size: 0.95rem; line-height: 1.5; margin-bottom: 2rem; }
+        .alert-box { background: #FEF2F2; border: 1px solid #FCA5A5; color: #991B1B; padding: 1rem; border-radius: 8px; font-size: 0.85rem; text-align: left; margin-bottom: 2rem; }
+        .btn-home { background: #1E293B; color: white; padding: 0.75rem 2rem; border-radius: 6px; text-decoration: none; font-weight: bold; transition: background 0.3s; display: inline-block; }
+        .btn-home:hover { background: #0F172A; }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+    </style>
+</head>
+<body>
+    <div class="lock-container">
+        <div class="icon-danger">🔒</div>
+        <div class="title">BẢO MẬT ZERO TRUST</div>
+        <div class="desc">
+            Hệ thống <b>AI Security (UEBA)</b> đã phát hiện hành vi truy cập bất thường và tự động <b>PHONG TỎA</b> tài khoản của bạn để bảo vệ dữ liệu y tế.
+        </div>
+        
+        <div class="alert-box">
+            <b>Trạng thái:</b> Đã cách ly<br>
+            <b>Hành động tiếp theo:</b> Một email cảnh báo khẩn cấp (Báo động đỏ) đã được gửi đến Master Admin kèm theo địa chỉ IP của bạn.
+        </div>
+
+        <a href="login.html" class="btn-home">Quay lại trang Đăng nhập</a>
+        <div style="margin-top: 1.5rem; font-size: 0.8rem; color: #94A3B8;">
+            Nếu đây là sự nhầm lẫn, vui lòng <a href="contact-admin.html" style="color: #3B82F6;">liên hệ Quản trị viên</a>.
+        </div>
+    </div>
+</body>
+</html>

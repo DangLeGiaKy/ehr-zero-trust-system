@@ -1,0 +1,67 @@
+{
+  "version": "ueba-v2-20261222-083022",
+  "model_type": "IsolationForest",
+  "features": [
+    "hour",
+    "is_off_hours",
+    "is_internal_ip",
+    "action_code",
+    "req_count_5m",
+    "decrypt_count_10m",
+    "fail_or_warn_15m"
+  ],
+  "trained_at": "2026-12-22T08:30:22.165152+00:00",
+  "data_source": "csv_windowed+ueba_v2_baseline",
+  "sample_count": 7740,
+  "eval_sample_count": 2581,
+  "csv_row_count": 10000,
+  "contamination": 0.0652,
+  "accuracy": 0.9713,
+  "precision": 0.7746,
+  "recall": 0.7929,
+  "f1_score": 0.7836,
+  "score_min": -0.199704,
+  "score_max": 0.239945,
+  "confusion_matrix": {
+    "tn": 2373,
+    "fp": 39,
+    "fn": 35,
+    "tp": 134,
+    "matrix": [
+      [
+        2373,
+        39
+      ],
+      [
+        35,
+        134
+      ]
+    ]
+  },
+  "feedback_counts": {
+    "true_positive": 0,
+    "false_positive": 0
+  },
+  "action_classes": [
+    "ABAC Denied",
+    "Appeal Block",
+    "Create Record",
+    "Decrypt Record",
+    "Dispense Medicine",
+    "Export Record",
+    "Failed Login",
+    "Login",
+    "Login System",
+    "Logout",
+    "Logout System",
+    "UNKNOWN",
+    "Unlock Sensitive Data",
+    "Update Profile",
+    "Update Record",
+    "Verify OTP",
+    "View Patient",
+    "View Profile",
+    "View Record",
+    "Warning Access"
+  ]
+}

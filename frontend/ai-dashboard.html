@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Admin Dashboard | EHR Zero Trust</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --sidebar-bg: #0f1c2e;
+      --sidebar-hover: #1b2f4a;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --low: #16a34a;
+      --low-bg: #dcfce7;
+      --med: #d97706;
+      --med-bg: #fef3c7;
+      --high: #dc2626;
+      --high-bg: #fee2e2;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      min-height: 100vh;
+    }
+    .sidebar {
+      width: 248px;
+      flex-shrink: 0;
+      background: var(--sidebar-bg);
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      padding: 24px 16px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      box-sizing: border-box;
+    }
+    .brand {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: #38bdf8;
+      text-align: center;
+      margin-bottom: 28px;
+    }
+    .nav-link {
+      display: block;
+      color: #cbd5e1;
+      text-decoration: none;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      transition: background 0.15s, color 0.15s;
+    }
+    .nav-link:hover { background: var(--sidebar-hover); color: #fff; }
+    .nav-link.active { background: var(--primary); color: #fff; }
+    .sidebar-spacer { flex: 1; }
+    .sidebar-title {
+        font-size: 20px;
+        font-weight: 800;
+        letter-spacing: 1px;
+        color: #ffffff;
+        text-align: center;
+        margin-bottom: 28px;
+        }
+    .nav-menu { list-style: none; padding: 0; margin: 0; }
+    .nav-item a {
+        display: block;
+        color: #cbd5e1;
+        text-decoration: none;
+        padding: 12px 14px;
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: 600;
+        margin-bottom: 8px;
+        transition: background 0.15s, color 0.15s;
+        }
+    .nav-item a:hover { background: var(--sidebar-hover); color: #fff; }
+    .nav-item a.active { background: var(--primary); color: #fff; }
+    .nav-item a.logout-link { color: #f83838; font-weight: bold; }
+    .nav-item a.logout-link:hover { background: rgba(239, 68, 68, 0.15); color: #fca5a5; }
+    .btn-logout {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      background: transparent;
+      color: #f8fafc;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .btn-logout:hover { background: #b91c1c; border-color: #b91c1c; }
+
+    .main {
+      flex: 1;
+      min-width: 0;
+      padding: 24px 28px 40px;
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .topbar h1 { font-size: 22px; font-weight: 700; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .badge-admin {
+      background: var(--sidebar-bg);
+      color: #fff;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--low);
+      font-weight: 600;
+      background: var(--low-bg);
+      padding: 5px 10px;
+      border-radius: 999px;
+    }
+
+    .banner {
+      display: none;
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      font-size: 13.5px;
+      line-height: 1.5;
+      border: 1px solid transparent;
+      word-break: break-word;
+    }
+    .banner.show { display: block; }
+    .banner.success { background: #ecfdf5; border-color: #86efac; color: #166534; }
+    .banner.error { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
+    .banner.info { background: #eff6ff; border-color: #93c5fd; color: #1e40af; }
+
+    .actions-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .btn {
+      border: none;
+      border-radius: 9px;
+      padding: 10px 15px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.08s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover:not(:disabled) { opacity: 0.92; }
+    .btn:active:not(:disabled) { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-emerald { background: #059669; color: #fff; }
+    .btn-amber { background: #d97706; color: #fff; }
+    .btn-slate { background: #334155; color: #fff; }
+    .btn-sm { padding: 5px 9px; font-size: 12px; border-radius: 7px; }
+    .btn-tp { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .btn-tp.selected { background: #dc2626; color: #fff; border-color: #dc2626; }
+    .btn-fp { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .btn-fp.selected { background: #16a34a; color: #fff; border-color: #16a34a; }
+    .btn-unblock { background: #dbeafe; color: #1d4ed8; border: 1px solid #93c5fd; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .card {
+      min-width: 0;
+      background: var(--card);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      margin-bottom: 18px;
+    }
+    .kpi-card { margin-bottom: 0; text-align: center; }
+    .kpi-label { font-size: 12.5px; color: var(--muted); font-weight: 600; margin-bottom: 8px; }
+    .kpi-value { font-size: 26px; font-weight: 800; color: var(--text); }
+    .kpi-value.danger { color: var(--high); }
+    .kpi-sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 18px;
+      margin-bottom: 18px;
+      .grid-2 > * { min-width: 0; }
+    }
+    @media (max-width: 1080px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .card-title { font-size: 15px; font-weight: 700; }
+    .card-meta { font-size: 12px; color: var(--muted); }
+    .chart-wrap { position: relative; width: 100%; height: 245px; overflow: hidden; }
+
+    .dist-row { margin-bottom: 12px; }
+    .dist-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+    .bar-track {
+      height: 9px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.3s; }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .meta-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 11px;
+    }
+    .meta-box .k { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+    .meta-box .v { font-size: 14px; font-weight: 700; word-break: break-word; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      text-align: left;
+      padding: 10px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: #f8fafc;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+    .pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .pill-LOW { background: var(--low-bg); color: var(--low); }
+    .pill-MEDIUM { background: var(--med-bg); color: var(--med); }
+    .pill-HIGH { background: var(--high-bg); color: var(--high); }
+    .pill-mode { background: #e0f2fe; color: #0369a1; }
+    .reasons-list { padding-left: 16px; margin: 0; color: #334155; line-height: 1.45; }
+    .reasons-list li { margin-bottom: 2px; }
+    .fb-group { display: flex; flex-direction: column; gap: 5px; min-width: 126px; }
+    .fb-note { font-size: 11px; color: var(--muted); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
+    .empty { text-align: center; color: var(--muted); padding: 18px 8px; font-size: 13px; }
+    .safe-text { color: var(--low); font-weight: 600; }
+    .danger-header {
+      background: #fef2f2;
+      border-color: #fecaca;
+    }
+    .danger-header .card-title { color: #b91c1c; }
+    .cm-table { width: auto; margin-top: 8px; font-size: 12px; }
+    .cm-table th, .cm-table td { padding: 5px 10px; border: 1px solid var(--border); text-align: center; }
+  </style>
+</head>
+<body>
+<aside class="sidebar">
+  <h2 class="sidebar-title">EHR SYSTEM</h2>
+  <ul class="nav-menu" id="dynamicSidebarMenu"></ul>
+  <div style="margin-top: auto;">
+    <ul class="nav-menu">
+      <li class="nav-item"><a href="settings.html">Cài Đặt Cá Nhân</a></li>
+      <li class="nav-item"><a href="#" id="btn-logout" class="logout-link">Đăng xuất</a></li>
+    </ul>
+  </div>
+</aside>
+
+  <main class="main">
+    <div class="topbar">
+      <h1>Giám sát An ninh AI (UEBA V2) &amp; Đám mây</h1>
+      <div class="topbar-right">
+        <span class="live-pill" id="live-status">● Cập nhật tự động 15s</span>
+        <span class="badge-admin" id="admin-badge">Master Admin</span>
+      </div>
+    </div>
+
+    <div id="status-banner" class="banner" role="status" aria-live="polite"></div>
+
+    <div class="actions-bar">
+      <button id="btn-verify-chain" class="btn btn-primary" type="button">Kiểm tra toàn vẹn Hash Chain</button>
+      <button id="btn-backup" class="btn btn-emerald" type="button">Tạo Cloud Backup mã hóa</button>
+      <button id="btn-retrain" class="btn btn-amber" type="button">Huấn luyện lại AI (Retrain)</button>
+      <button id="btn-refresh" class="btn btn-slate" type="button">Làm mới dữ liệu</button>
+    </div>
+
+    <section class="kpi-grid">
+      <div class="card kpi-card">
+        <div class="kpi-label">Độ trễ API trung bình</div>
+        <div class="kpi-value" id="kpi-latency">--</div>
+        <div class="kpi-sub">Đo qua Cloud Gateway</div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-label">Lưu lượng (Request/phút)</div>
+        <div class="kpi-value" id="kpi-rpm">--</div>
+        <div class="kpi-sub" id="kpi-block-rate">Tỷ lệ cảnh báo 24h: --</div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-label">Độ dài Hash Chain (SHA-256)</div>
+        <div class="kpi-value" id="kpi-chain-len">--</div>
+        <div class="kpi-sub" id="kpi-storage-mode">Lưu trữ: --</div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-label">F1-score mô hình AI</div>
+        <div class="kpi-value" id="kpi-f1">--</div>
+        <div class="kpi-sub" id="kpi-model-ver">Phiên bản: --</div>
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <section class="card" style="margin-bottom:0;">
+        <div class="card-header">
+          <div class="card-title">Điểm rủi ro trung bình UEBA V2 theo giờ (24h)</div>
+          <div class="card-meta" id="chart-meta">Thang 0–100</div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="risk-chart"></canvas>
+        </div>
+        <div id="chart-fallback" class="empty" style="display:none;"></div>
+      </section>
+
+      <section class="card" style="margin-bottom:0;">
+        <div class="card-header">
+          <div class="card-title">Phân bố rủi ro 24h &amp; Trạng thái mô hình / Cloud</div>
+        </div>
+
+        <div class="dist-row">
+          <div class="dist-label"><span>LOW (dưới 50)</span><span id="dist-low-text">0</span></div>
+          <div class="bar-track"><div class="bar-fill" id="dist-low-bar" style="width:0%;background:#16a34a;"></div></div>
+        </div>
+        <div class="dist-row">
+          <div class="dist-label"><span>MEDIUM (50 – dưới 75)</span><span id="dist-med-text">0</span></div>
+          <div class="bar-track"><div class="bar-fill" id="dist-med-bar" style="width:0%;background:#d97706;"></div></div>
+        </div>
+        <div class="dist-row">
+          <div class="dist-label"><span>HIGH (từ 75 trở lên)</span><span id="dist-high-text">0</span></div>
+          <div class="bar-track"><div class="bar-fill" id="dist-high-bar" style="width:0%;background:#dc2626;"></div></div>
+        </div>
+
+        <div class="meta-grid" id="model-meta-grid">
+          <div class="meta-box"><div class="k">Accuracy</div><div class="v" id="meta-acc">--</div></div>
+          <div class="meta-box"><div class="k">Precision</div><div class="v" id="meta-prec">--</div></div>
+          <div class="meta-box"><div class="k">Recall</div><div class="v" id="meta-rec">--</div></div>
+          <div class="meta-box"><div class="k">Số mẫu huấn luyện</div><div class="v" id="meta-samples">--</div></div>
+          <div class="meta-box"><div class="k">score_min / max</div><div class="v mono" id="meta-scores">--</div></div>
+          <div class="meta-box"><div class="k">Mẫu phản hồi (TP / FP)</div><div class="v" id="meta-fb">--</div></div>
+        </div>
+
+        <div id="cm-container" style="margin-top:10px;"></div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">20 sự kiện rủi ro &amp; Giải thích XAI tiếng Việt mới nhất</div>
+        <div class="card-meta" id="events-meta">Từ bảng ai_risk_events</div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Thời gian</th>
+              <th>Tài khoản / IP</th>
+              <th>Hành động</th>
+              <th>Điểm / Mức</th>
+              <th>Xử lý</th>
+              <th>Lý do XAI tiếng Việt</th>
+              <th>Phản hồi Human-in-the-Loop</th>
+            </tr>
+          </thead>
+          <tbody id="events-tbody">
+            <tr><td colspan="8" class="empty">Đang tải dữ liệu...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">5 bản sao lưu đám mây mã hóa gần nhất</div>
+        <div class="card-meta">Giữ nguyên bản mã AES256GCM (cloud_backups)</div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tên file</th>
+              <th>Chế độ</th>
+              <th>Số bản ghi</th>
+              <th>Dung lượng</th>
+              <th>SHA-256 Checksum</th>
+              <th>Người tạo / Thời gian</th>
+            </tr>
+          </thead>
+          <tbody id="backups-tbody">
+            <tr><td colspan="6" class="empty">Chưa có bản sao lưu nào.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card danger-header">
+      <div class="card-header">
+        <div class="card-title">Tài khoản đang bị AI cách ly</div>
+        <div class="card-meta">Từ SQL Server (status = blocked)</div>
+      </div>
+      <div class="table-wrap">
+        <div id="blocked-container"><div class="empty">Đang kiểm tra...</div></div>
+      </div>
+    </section>
+  </main>
+<script src="public/js/common.js"></script>
+<script>
+    const API_BASE = window.location.origin;
+    const token = localStorage.getItem("jwt_token");
+    const role = (localStorage.getItem("role") || "").toLowerCase();
+    const currentUsername = localStorage.getItem("username") || "Master Admin";
+
+    let riskChart = null;
+    let refreshTimer = null;
+
+    function escapeHtml(val) {
+      return String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function formatTime(raw) {
+      if (!raw) return "--";
+      return String(raw).replace("T", " ").split(".")[0];
+    }
+
+    function formatBytes(bytes) {
+      const n = Number(bytes || 0);
+      if (n < 1024) return `${n} B`;
+      if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+      return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function showBanner(type, message) {
+      const el = document.getElementById("status-banner");
+      el.className = `banner show ${type}`;
+      el.textContent = message;
+    }
+
+    async function apiFetch(path, options = {}) {
+      const headers = Object.assign(
+        { Authorization: `Bearer ${token}` },
+        options.headers || {}
+      );
+      if (options.body && !headers["Content-Type"]) {
+        headers["Content-Type"] = "application/json";
+      }
+      const resp = await fetch(`${API_BASE}${path}`, { ...options, headers });
+      if (resp.status === 401) {
+        localStorage.clear();
+        window.location.href = "login.html";
+        throw new Error("Phiên đăng nhập đã hết hạn.");
+      }
+      let data = null;
+      try {
+        data = await resp.json();
+      } catch (_) {
+        data = null;
+      }
+      if (!resp.ok) {
+        const msg = (data && (data.detail || data.message)) || `Lỗi HTTP ${resp.status}`;
+        throw new Error(msg);
+      }
+      return data;
+    }
+
+    function renderChart(hourlyRows) {
+      const canvas = document.getElementById("risk-chart");
+      const fallback = document.getElementById("chart-fallback");
+      const rows = Array.isArray(hourlyRows) ? hourlyRows : [];
+
+      if (!rows.length) {
+        canvas.style.display = "none";
+        fallback.style.display = "block";
+        fallback.textContent = "Chưa có sự kiện rủi ro trong 24 giờ qua.";
+        if (riskChart) { riskChart.destroy(); riskChart = null; }
+        return;
+      }
+      if (typeof Chart === "undefined") {
+        canvas.style.display = "none";
+        fallback.style.display = "block";
+        fallback.textContent = "Không tải được thư viện Chart.js (đang ngoại tuyến).";
+        return;
+      }
+
+      canvas.style.display = "block";
+      fallback.style.display = "none";
+
+      const labels = rows.map(r => {
+        const b = String(r.hour_bucket || "");
+        return b.length >= 16 ? b.slice(11, 16) : b;
+      });
+      const scores = rows.map(r => Number(r.avg_risk_score || 0));
+
+      if (riskChart) {
+        riskChart.data.labels = labels;
+        riskChart.data.datasets[0].data = scores;
+        riskChart.update();
+        return;
+      }
+
+      riskChart = new Chart(canvas.getContext("2d"), {
+        type: "line",
+        data: {
+          labels,
+          datasets: [{
+            label: "Điểm rủi ro TB (UEBA V2)",
+            data: scores,
+            borderColor: "#dc2626",
+            backgroundColor: "rgba(220, 38, 38, 0.12)",
+            tension: 0.3,
+            fill: true,
+            pointRadius: 5,
+            pointHoverRadius: 7,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { beginAtZero: true, max: 100, ticks: { stepSize: 20 } },
+          },
+          plugins: {
+            legend: { display: false },
+          },
+        },
+      });
+    }
+
+    function renderDistribution(dist) {
+      const low = Number((dist && dist.LOW) || 0);
+      const med = Number((dist && dist.MEDIUM) || 0);
+      const high = Number((dist && dist.HIGH) || 0);
+      const total = Math.max(1, low + med + high);
+
+      document.getElementById("dist-low-text").textContent = `${low}`;
+      document.getElementById("dist-med-text").textContent = `${med}`;
+      document.getElementById("dist-high-text").textContent = `${high}`;
+      document.getElementById("dist-low-bar").style.width = `${(low / total * 100).toFixed(1)}%`;
+      document.getElementById("dist-med-bar").style.width = `${(med / total * 100).toFixed(1)}%`;
+      document.getElementById("dist-high-bar").style.width = `${(high / total * 100).toFixed(1)}%`;
+    }
+
+    function renderModelMeta(mi) {
+      const info = mi || {};
+      document.getElementById("kpi-f1").textContent =
+        info.f1_score != null ? Number(info.f1_score).toFixed(4) : "--";
+      document.getElementById("kpi-model-ver").textContent =
+        `Phiên bản: ${info.version || "Chưa nạp"}`;
+      document.getElementById("meta-acc").textContent =
+        info.accuracy != null ? Number(info.accuracy).toFixed(4) : "--";
+      document.getElementById("meta-prec").textContent =
+        info.precision != null ? Number(info.precision).toFixed(4) : "--";
+      document.getElementById("meta-rec").textContent =
+        info.recall != null ? Number(info.recall).toFixed(4) : "--";
+      document.getElementById("meta-samples").textContent =
+        info.sample_count != null ? `${info.sample_count}` : "--";
+      document.getElementById("meta-scores").textContent =
+        (info.score_min != null && info.score_max != null)
+          ? `${info.score_min} / ${info.score_max}`
+          : "--";
+
+      const fb = info.feedback_counts || {};
+      document.getElementById("meta-fb").textContent =
+        `${fb.true_positive ?? 0} / ${fb.false_positive ?? 0}`;
+
+      const cm = info.confusion_matrix;
+      const cmBox = document.getElementById("cm-container");
+      if (cm && cm.tn != null) {
+        cmBox.innerHTML = `
+          <div class="card-meta" style="font-weight:600;">Ma trận nhầm lẫn (Confusion Matrix)</div>
+          <table class="cm-table">
+            <thead><tr><th></th><th>Dự đoán: BT</th><th>Dự đoán: Tấn công</th></tr></thead>
+            <tbody>
+              <tr><th>Thực tế: BT</th><td>TN: ${escapeHtml(cm.tn)}</td><td>FP: ${escapeHtml(cm.fp)}</td></tr>
+              <tr><th>Thực tế: Tấn công</th><td>FN: ${escapeHtml(cm.fn)}</td><td>TP: ${escapeHtml(cm.tp)}</td></tr>
+            </tbody>
+          </table>
+        `;
+      } else {
+        cmBox.innerHTML = "";
+      }
+    }
+
+    function renderEvents(events) {
+      const tbody = document.getElementById("events-tbody");
+      const rows = Array.isArray(events) ? events : [];
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="empty">Chưa có sự kiện nào trong ai_risk_events.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = rows.map(ev => {
+        const lvl = String(ev.risk_level || "LOW").toUpperCase();
+        const reasons = Array.isArray(ev.reasons) && ev.reasons.length
+          ? `<ul class="reasons-list">${ev.reasons.map(r => `<li>${escapeHtml(r)}</li>`).join("")}</ul>`
+          : '<span class="card-meta">--</span>';
+        const isTP = ev.feedback_label === "true_positive";
+        const isFP = ev.feedback_label === "false_positive";
+        const fbNote = ev.feedback_label
+          ? `<span class="fb-note">Đã gán: ${isTP ? "Đúng tấn công" : "Cảnh báo nhầm"} (${escapeHtml(ev.feedback_by || "admin")})</span>`
+          : "";
+
+        return `
+          <tr>
+            <td class="mono">#${escapeHtml(ev.id)}</td>
+            <td style="white-space:nowrap;">${escapeHtml(formatTime(ev.created_at))}</td>
+            <td><strong>${escapeHtml(ev.username || "(trống)")}</strong><br><span class="mono" style="color:#64748b;">${escapeHtml(ev.ip_address || "")}</span></td>
+            <td>${escapeHtml(ev.action_type || "")}</td>
+            <td><strong>${Number(ev.risk_score || 0).toFixed(2)}</strong><br><span class="pill pill-${escapeHtml(lvl)}">${escapeHtml(lvl)}</span></td>
+            <td class="mono">${escapeHtml(ev.action_taken || "")}</td>
+            <td>${reasons}</td>
+            <td>
+              <div class="fb-group">
+                <button type="button" class="btn btn-sm btn-tp ${isTP ? "selected" : ""}" data-fb-id="${escapeHtml(ev.id)}" data-fb-label="true_positive">Đúng tấn công</button>
+                <button type="button" class="btn btn-sm btn-fp ${isFP ? "selected" : ""}" data-fb-id="${escapeHtml(ev.id)}" data-fb-label="false_positive">Cảnh báo nhầm</button>
+                ${fbNote}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderBackups(backups) {
+      const tbody = document.getElementById("backups-tbody");
+      const rows = Array.isArray(backups) ? backups : [];
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="empty">Chưa có bản sao lưu nào. Nhấn "Tạo Cloud Backup mã hóa" để tạo bản đầu tiên.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = rows.map(b => {
+        const rc = b.record_counts || {};
+        const sum = `BN: ${rc.patients ?? 0} | BA: ${rc.medical_records ?? 0} | Lịch: ${rc.appointments ?? 0}`;
+        const checksum = String(b.sha256_checksum || "");
+        const shortHash = checksum.length > 18 ? `${checksum.slice(0, 12)}...${checksum.slice(-6)}` : checksum;
+        const modeText = b.bucket_name ? `${b.storage_mode} (${b.bucket_name})` : (b.storage_mode || "local_bucket");
+        return `
+          <tr>
+            <td class="mono"><strong>${escapeHtml(b.filename)}</strong></td>
+            <td><span class="pill pill-mode">${escapeHtml(modeText)}</span></td>
+            <td style="white-space:nowrap;">${escapeHtml(sum)}</td>
+            <td style="white-space:nowrap;">${escapeHtml(formatBytes(b.file_size_bytes))}</td>
+            <td class="mono" title="${escapeHtml(checksum)}">${escapeHtml(shortHash)}</td>
+            <td>${escapeHtml(b.created_by || "admin")}<br><span class="card-meta">${escapeHtml(formatTime(b.created_at))}</span></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderBlockedUsers(users) {
+      const box = document.getElementById("blocked-container");
+      const rows = Array.isArray(users) ? users : [];
+      if (!rows.length) {
+        box.innerHTML = '<div class="empty safe-text">Hệ thống an toàn. Không có tài khoản nào đang bị cách ly.</div>';
+        return;
+      }
+
+      box.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>Tài khoản</th>
+              <th>Vai trò</th>
+              <th>IP gần nhất</th>
+              <th>Lý do gần nhất</th>
+              <th>Thời gian</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map(u => `
+              <tr>
+                <td><strong>${escapeHtml(u.username)}</strong></td>
+                <td>${escapeHtml(u.role)}</td>
+                <td class="mono">${escapeHtml(u.ip_address || "--")}</td>
+                <td>${escapeHtml(u.reason || "--")}</td>
+                <td style="white-space:nowrap;">${escapeHtml(formatTime(u.timestamp))}</td>
+                <td>
+                  <button type="button" class="btn btn-sm btn-unblock" data-unblock-id="${escapeHtml(u.id)}" data-unblock-name="${escapeHtml(u.username)}">Mở khóa</button>
+                </td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    async function loadDashboard() {
+      try {
+        const [overview, legacy] = await Promise.all([
+          apiFetch("/admin/ai/overview"),
+          apiFetch("/admin/ai-metrics").catch(() => null),
+        ]);
+
+        document.getElementById("kpi-latency").textContent =
+          `${overview.avg_api_latency_ms ?? 0}ms`;
+        document.getElementById("kpi-chain-len").textContent =
+          `${overview.hash_chain_length ?? 0}`;
+        document.getElementById("kpi-storage-mode").textContent =
+          `Lưu trữ: ${overview.storage_mode_default || "local_bucket"}`;
+
+        if (legacy) {
+          document.getElementById("kpi-rpm").textContent = `${legacy.requests_per_min ?? 0}`;
+          document.getElementById("kpi-block-rate").textContent =
+            `Tỷ lệ cảnh báo 24h: ${legacy.block_rate || "0.0%"}`;
+          renderBlockedUsers(legacy.blocked_users);
+        } else {
+          document.getElementById("kpi-rpm").textContent = "--";
+          document.getElementById("kpi-block-rate").textContent = "Tỷ lệ cảnh báo 24h: --";
+          renderBlockedUsers([]);
+        }
+
+        renderChart(overview.hourly_avg_risk_24h);
+        renderDistribution(overview.risk_distribution_24h);
+        renderModelMeta(overview.model_info);
+        renderEvents(overview.recent_events);
+        renderBackups(overview.recent_backups);
+      } catch (err) {
+        showBanner("error", `Không tải được dữ liệu Dashboard: ${err.message}`);
+      }
+    }
+
+    async function verifyChain() {
+      const btn = document.getElementById("btn-verify-chain");
+      btn.disabled = true;
+      try {
+        const res = await apiFetch("/admin/cloud/verify-audit-integrity");
+        if (res.valid) {
+          const head = res.head_hash ? ` | Head: ${res.head_hash.slice(0, 16)}...` : "";
+          showBanner("success", `Chuỗi băm HỢP LỆ: ${res.message}${head}`);
+        } else {
+          showBanner("error", `PHÁT HIỆN SAI LỆCH HASH CHAIN (tampered_id=${res.tampered_id}): ${res.message}`);
+        }
+      } catch (err) {
+        showBanner("error", `Lỗi kiểm tra Hash Chain: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function createBackup() {
+      const btn = document.getElementById("btn-backup");
+      btn.disabled = true;
+      showBanner("info", "Đang xuất bản sao lưu JSON (giữ nguyên bản mã AES256GCM)...");
+      try {
+        const res = await apiFetch("/admin/cloud/backup", { method: "POST" });
+        const b = res.backup || {};
+        showBanner(
+          "success",
+          `Đã tạo backup: ${b.filename} | Chế độ: ${b.storage_mode} | Dung lượng: ${formatBytes(b.file_size_bytes)} | SHA-256: ${(b.sha256_checksum || "").slice(0, 18)}... — ${b.note || ""}`
+        );
+        await loadDashboard();
+      } catch (err) {
+        showBanner("error", `Lỗi tạo Cloud Backup: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function retrainModel() {
+      if (!confirm("Bạn muốn huấn luyện lại mô hình Isolation Forest UEBA V2 và nạp nóng lên bộ nhớ server ngay?")) {
+        return;
+      }
+      const btn = document.getElementById("btn-retrain");
+      btn.disabled = true;
+      showBanner("info", "Đang huấn luyện lại mô hình UEBA V2 và nạp nóng artifacts...");
+      try {
+        const res = await apiFetch("/admin/ai/retrain", { method: "POST" });
+        const m = res.metadata || {};
+        showBanner(
+          "success",
+          `Huấn luyện lại & nạp nóng thành công! Phiên bản: ${m.version} | Số mẫu: ${m.sample_count} | Accuracy: ${m.accuracy} | F1-score: ${m.f1_score}`
+        );
+        await loadDashboard();
+      } catch (err) {
+        showBanner("error", `Lỗi huấn luyện lại AI: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function submitFeedback(eventId, feedbackLabel) {
+      try {
+        await apiFetch(`/admin/ai/events/${eventId}/feedback`, {
+          method: "POST",
+          body: JSON.stringify({ feedback_label: feedbackLabel }),
+        });
+        const text = feedbackLabel === "true_positive" ? "Đúng tấn công" : "Cảnh báo nhầm";
+        showBanner("success", `Đã gán nhãn sự kiện #${eventId}: ${text}. Bấm "Huấn luyện lại AI (Retrain)" khi sẵn sàng cập nhật mô hình.`);
+        await loadDashboard();
+      } catch (err) {
+        showBanner("error", `Lỗi gán nhãn sự kiện #${eventId}: ${err.message}`);
+      }
+    }
+
+    async function unblockUser(userId, username) {
+      if (!confirm(`Xác nhận mở khóa cho tài khoản "${username}"?`)) return;
+      try {
+        await apiFetch(`/admin/users/${userId}/status?status=active`, { method: "PUT" });
+        showBanner("success", `Đã mở khóa tài khoản ${username}.`);
+        await loadDashboard();
+      } catch (err) {
+        showBanner("error", `Lỗi mở khóa ${username}: ${err.message}`);
+      }
+    }
+
+    if (!token || role !== "admin") {
+      window.location.href = "login.html";
+} else {
+      document.getElementById("admin-badge").textContent = currentUsername;
+      renderSidebar("ai-dashboard");
+      document.getElementById("btn-verify-chain").addEventListener("click", verifyChain);
+      document.getElementById("btn-backup").addEventListener("click", createBackup);
+      document.getElementById("btn-retrain").addEventListener("click", retrainModel);
+      document.getElementById("btn-refresh").addEventListener("click", loadDashboard);
+      document.getElementById("btn-logout").addEventListener("click", e => { // (2) Sửa dòng này
+        e.preventDefault();
+        logout();
+      });
+
+      document.getElementById("events-tbody").addEventListener("click", e => {
+        const btn = e.target.closest("[data-fb-id]");
+        if (!btn) return;
+        submitFeedback(btn.getAttribute("data-fb-id"), btn.getAttribute("data-fb-label"));
+      });
+
+      document.getElementById("blocked-container").addEventListener("click", e => {
+        const btn = e.target.closest("[data-unblock-id]");
+        if (!btn) return;
+        unblockUser(btn.getAttribute("data-unblock-id"), btn.getAttribute("data-unblock-name"));
+      });
+
+      loadDashboard();
+      refreshTimer = setInterval(loadDashboard, 15000);
+    }
+  </script>
+</body>
+</html>

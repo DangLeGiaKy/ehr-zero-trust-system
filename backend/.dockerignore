@@ -1,0 +1,9 @@
+.env
+.git
+.gitignore
+__pycache__
+*.pyc
+backup_v1
+cloud_backups
+README.md
+start_localhost.bat

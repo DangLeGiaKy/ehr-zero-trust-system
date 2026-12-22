@@ -1,0 +1,90 @@
+<!-- views/contact-admin.html -->
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Liên hệ Quản trị viên | EHR System</title>
+    <link rel="stylesheet" href="public/css/style.css">
+    <style>
+        .centered-container { display: flex; justify-content: center; padding: 4rem 2rem; min-height: 100vh; background-color: var(--bg-light); font-family: var(--font-sans); }
+        .form-card { background: white; padding: 3rem; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); max-width: 600px; width: 100%; border-top: 5px solid #F59E0B; }
+        .warning-box { background-color: #FEF08A; color: #854D0E; padding: 1rem; border-radius: 8px; text-align: center; font-weight: 500; font-size: 0.9rem; margin: 1.5rem 0; line-height: 1.5; }
+        .input-box { width: 100%; padding: 0.85rem 1rem; border: 1px solid var(--border-color); border-radius: 8px; font-family: var(--font-sans); margin-top: 0.5rem; outline: none; box-sizing: border-box; background: #F8FAFC; }
+        .input-box:focus { border-color: #3B82F6; background: #fff; }
+        textarea.input-box { min-height: 120px; resize: vertical; }
+        .btn-submit { background: #1E293B; color: white; border: none; padding: 0.85rem 2rem; border-radius: 6px; cursor: pointer; font-weight: bold; width: 100%; font-size: 1.05rem; transition: background 0.3s; }
+        .btn-submit:hover { background: #0F172A; }
+    </style>
+</head>
+<body>
+    <div class="centered-container">
+        <div class="form-card">
+            <h2 class="serif-text" style="color: #1E293B; margin-bottom: 0.5rem; text-align: center;">Yêu Cầu Mở Khóa Tài Khoản</h2>
+            <p style="color: #64748B; text-align: center; margin-bottom: 2rem; font-size: 0.9rem;">tài khoản của bạn đã bị khóa</p>
+            
+            <div style="margin-bottom: 1.5rem;">
+                <label class="font-bold" style="color: #334155;">Tên đăng nhập (Username) của bạn:</label>
+                <input type="text" id="usernameField" class="input-box" placeholder="Ví dụ: doctor" required>
+            </div>
+
+            <div style="margin-bottom: 1.5rem;">
+                <label class="font-bold" style="color: #334155;">Lý do:</label>
+                <textarea id="reasonField" class="input-box" placeholder="VÍ DỤ: Chào admin, tôi đang có ca trực đêm " required></textarea>
+            </div>
+
+            <div class="warning-box">
+                Yêu cầu này sẽ được gửi trực tiếp đến hộp thư của Admin. Quản trị viên sẽ đối chiếu, sau đó phản hồi kết quả vào <b>Email cá nhân</b> của bạn.
+            </div>
+
+            <button class="btn-submit" id="btnSubmit" onclick="submitAppeal()">Gửi Khiếu Nại</button>
+            
+            <div style="text-align: center; margin-top: 1.5rem;">
+                <a href="login.html" style="color: #3B82F6; text-decoration: none; font-size: 0.9rem; font-weight: 500;">&larr; Quay lại trang Đăng nhập</a>
+            </div>
+        </div>
+    </div>
+    <script src="public/js/common.js"></script>
+    <script>
+        async function submitAppeal() {
+            const username = document.getElementById('usernameField').value.trim();
+            const reason = document.getElementById('reasonField').value.trim();
+            const btn = document.getElementById('btnSubmit');
+
+            if (!username || !reason) {
+                alert("Vui lòng nhập đầy đủ Username và Lý do!"); return;
+            }
+
+            // Đổi trạng thái nút bấm để tránh spam
+            btn.innerText = "Đang gửi email...";
+            btn.disabled = true;
+            btn.style.background = "#94A3B8";
+
+            try {
+                const response = await fetch(`${window.location.origin}/appeal-block`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: username, reason: reason })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    alert("✅ " + data.message);
+                    window.location.href = 'login.html'; // Chuyển về trang đăng nhập sau khi gửi xong
+                } else {
+                    alert("❌ Lỗi: " + data.detail);
+                    btn.innerText = "Gửi Khiếu Nại";
+                    btn.disabled = false;
+                    btn.style.background = "#1E293B";
+                }
+            } catch (error) {
+                alert("Lỗi kết nối tới máy chủ Backend!");
+                btn.innerText = "Gửi Khiếu Nại";
+                btn.disabled = false;
+                btn.style.background = "#1E293B";
+            }
+        }
+    </script>
+</body>
+</html>
